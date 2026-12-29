@@ -1,0 +1,64 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}قائمة التدفقات النقدية — بوصلة{% endblock %}
+{% block print_title %}قائمة التدفقات النقدية{% endblock %}
+{% block content %}
+<div class="row-between"><h1>قائمة التدفقات النقدية</h1>
+  <a class="btn no-print" href="{% url 'export_cash_flow' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">تصدير CSV</a>
+</div>
+<form method="get" class="card filters">
+  <label>من <input type="text" name="from_text" inputmode="numeric" class="date-eg" placeholder="01/01/2026"
+      value="{{ date_from }}" data-iso-target="cf_from"></label>
+  <input type="hidden" name="from" id="cf_from" value="{{ report.date_from|date:'Y-m-d' }}">
+  <label>إلى <input type="text" name="to_text" inputmode="numeric" class="date-eg" placeholder="31/12/2026"
+      value="{{ date_to }}" data-iso-target="cf_to"></label>
+  <input type="hidden" name="to" id="cf_to" value="{{ report.date_to|date:'Y-m-d' }}">
+  <button class="primary">تحديث</button>
+</form>
+
+<div class="stats">
+  <div class="stat"><span class="num">{{ report.opening_cash|money }}</span><span>رصيد النقدية أول الفترة</span></div>
+  <div class="stat"><span class="num">{{ report.net_change|money }}</span><span>صافي التدفق</span></div>
+  <div class="stat"><span class="num">{{ report.closing_cash|money }}</span><span>رصيد النقدية آخر الفترة</span></div>
+</div>
+
+{% for section in report.sections %}
+<h2>{{ section.label }}</h2>
+<table class="grid">
+  <thead><tr><th>الحساب</th><th class="num">المبلغ</th></tr></thead>
+  <tbody>
+  {% for row in section.rows %}
+    <tr><td>{{ row.code }} — {{ row.name }}</td><td class="num">{{ row.amount|money }}</td></tr>
+  {% empty %}
+    <tr><td colspan="2" class="empty">لا حركة في هذا النشاط.</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td>إجمالي النشاط</td><td class="num">{{ section.total|money }}</td></tr></tfoot>
+</table>
+{% endfor %}
+
+<h2>إجمالي التدفقات</h2>
+<table class="grid">
+  <tbody>
+  {% for section in report.sections %}
+    <tr><td>{{ section.label }}</td><td class="num">{{ section.total|money }}</td></tr>
+  {% endfor %}
+    <tr><th>صافي التدفق النقدي</th><td class="num"><strong>{{ report.net_change|money }}</strong></td></tr>
+  </tbody>
+</table>
+
+<h2>حركة النقدية وما يعادلها</h2>
+<table class="grid">
+  <thead><tr><th>الحساب</th><th class="num">أول الفترة</th><th class="num">الحركة</th><th class="num">آخر الفترة</th></tr></thead>
+  <tbody>
+  {% for row in report.cash_rows %}
+    <tr><td>{{ row.code }} — {{ row.name }}</td><td class="num">{{ row.opening|money }}</td>
+      <td class="num">{{ row.change|money }}</td><td class="num">{{ row.closing|money }}</td></tr>
+  {% empty %}
+    <tr><td colspan="4" class="empty">لا أرصدة نقدية.</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><th>الإجمالي</th><th class="num">{{ report.opening_cash|money }}</th>
+    <th class="num">{{ report.cash_change|money }}</th><th class="num">{{ report.closing_cash|money }}</th></tr></tfoot>
+</table>
+{% if not report.balanced %}<p class="msg error">تنبيه: مجموع الأنشطة لا يساوي حركة النقدية ({{ report.net_change|money }} مقابل {{ report.cash_change|money }}).</p>{% endif %}
+{% endblock %}

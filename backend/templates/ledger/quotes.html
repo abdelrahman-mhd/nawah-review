@@ -1,0 +1,68 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}عروض الأسعار — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>عروض الأسعار</h1></div>
+<p class="muted">عرض بسعر صالح حتى تاريخ. العرض المنتهي يظهر «منتهي الصلاحية» ولا يُحوَّل لطلب.</p>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="frow">
+    <label class="f grow">العميل
+      <input type="text" name="customer_name" placeholder="اسم العميل" required>
+    </label>
+    <label class="f">تاريخ العرض
+      <input type="text" name="quote_date_text" inputmode="numeric" class="date-eg" placeholder="15/01/2026" value="{{ today|date:'d/m/Y' }}">
+    </label>
+    <label class="f">صلاحية (أيام)
+      <input type="text" name="valid_days" inputmode="numeric" value="14">
+    </label>
+  </div>
+  <table class="grid">
+    <thead><tr><th>البند</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th></tr></thead>
+    <tbody>
+    {% for i in "12345" %}
+      <tr>
+        <td><input type="text" name="description[]" placeholder="وصف البند"></td>
+        <td class="num"><input type="text" name="quantity[]" inputmode="decimal" class="num" placeholder="0"></td>
+        <td class="num"><input type="text" name="unit_price[]" inputmode="decimal" class="num" placeholder="0.00"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="row-between" style="margin-top:10px">
+    <span class="muted small">السطور الفارغة تُتجاهل.</span>
+    <button class="primary">حفظ العرض</button>
+  </div>
+</form>
+
+<h2>العروض</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الرقم</th><th>العميل</th><th class="num">المجموع</th><th>صالح حتى</th><th>الحالة</th><th>الطلب</th></tr></thead>
+  <tbody>
+  {% for q in quotes %}
+    <tr>
+      <td><a href="{% url 'quote_detail' q.id %}">{{ q.doc_number|default:q.id }}</a></td>
+      <td>{{ q.customer_name }}</td>
+      <td class="num">{{ q.total|money }}</td>
+      <td class="num">{{ q.valid_until|date:"d/m/Y" }}</td>
+      <td><span class="badge {% if q.is_expired %}neg{% elif q.status == 'converted' %}paid{% endif %}">{{ q.display_status }}</span></td>
+      <td>{% if q.order %}<a href="{% url 'sales_order_detail' q.order.id %}">{{ q.order.doc_number|default:q.order.id }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="empty">لا عروض بعد — أنشئ أول عرض من الأعلى.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for q in quotes %}
+    <div class="mcard">
+      <div class="r1"><a href="{% url 'quote_detail' q.id %}">{{ q.doc_number|default:q.id }}</a>
+        <span class="badge {% if q.is_expired %}neg{% elif q.status == 'converted' %}paid{% endif %}">{{ q.display_status }}</span></div>
+      <div class="r2"><span>{{ q.customer_name }}</span><span class="num">{{ q.total|money }}</span></div>
+      <div class="r2"><span>صالح حتى {{ q.valid_until|date:"d/m/Y" }}</span></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا عروض بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

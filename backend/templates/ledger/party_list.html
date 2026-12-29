@@ -1,0 +1,59 @@
+{% extends "base_app.html" %}{% load nawah_extras l10n %}
+{% block title %}العملاء والموردون — {{ company.name_ar }}
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>العملاء والموردون</h1>
+    <p>{{ rows|length }} طرف{% if not show_all %} نشط{% endif %} · الأرصدة من الفواتير المفتوحة</p>
+  </div>
+  <div class="acts">
+    <a class="btn" href="?{% if q %}q={{ q }}&{% endif %}all={% if show_all %}0{% else %}1{% endif %}">
+      {% if show_all %}النشطون فقط{% else %}إظهار الموقوفين{% endif %}
+    </a>
+  </div>
+</div>
+
+<form method="get" class="frow card" style="padding:14px 16px;margin-bottom:12px">
+  <label class="f grow">بحث بالاسم أو الرقم الضريبي أو الهاتف
+    <input type="text" name="q" value="{{ q }}" autocomplete="off">
+  </label>
+  {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
+  <button class="btn primary" type="submit">بحث</button>
+</form>
+
+{% include "partials/filters.html" with placeholder="بحث بالاسم أو الرقم الضريبي أو الهاتف" %}
+<section class="card">
+  {% if rows %}
+  <table class="tbl">
+    <thead>
+      <tr><th>الاسم</th><th>النوع</th><th class="num">الرصيد</th><th>حد الائتمان</th>
+          <th class="num">المتأخر</th><th>آخر حركة</th><th>الحالة</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><a href="{% url 'party_profile' row.party.pk %}">{{ row.party.name }}</a>
+          {% if not row.party.tax_id %}<span class="pill down">رقم ضريبي ناقص</span>{% endif %}</td>
+        <td class="muted">{{ row.party.get_kind_display }}</td>
+        <td class="num">{{ row.net|money }}</td>
+        <td>
+          {% if row.party.credit_limit %}
+            <span class="num">{{ row.receivable|money }} / {{ row.party.credit_limit|money }}</span>
+            <div class="muted small">المتاح {{ row.available|money }}</div>
+            <span class="pill {% if row.usage and row.usage >= 90 %}down{% else %}up{% endif %}">{{ row.usage }}٪</span>
+          {% else %}<span class="muted">بلا حد</span>{% endif %}
+        </td>
+        <td class="num">{% if row.overdue %}{{ row.overdue|money }}{% else %}—{% endif %}</td>
+        <td class="num">{% if row.last_move %}{{ row.last_move|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+        <td><span class="st {% if row.party.is_active %}paid{% else %}cancelled{% endif %}">{% if row.party.is_active %}نشط{% else %}موقوف{% endif %}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">لا أطراف مطابقة.{% if q %} جرّب بحثًا آخر أو أظهر الموقوفين.{% endif %}</div>
+  {% endif %}
+</section>
+{% include "partials/pager.html" %}
+{% endblock %}

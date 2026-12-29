@@ -1,0 +1,109 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}الفواتير المتكررة — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>الفواتير المتكررة</h1></div>
+<p class="muted">{{ company.name_ar }} · القالب يُصدر فاتورة عادية كاملة (بنود وتاريخ وضريبة) في موعده، تلقائيًا. فتح الصفحة يُصدر ما استحق، ونفس الدالة تعمل من مجدول يومي بلا تدخل.</p>
+
+<div class="stats">
+  <div class="stat"><span>قوالب</span><b class="num">{{ summary.total }}</b></div>
+  <div class="stat"><span>نشطة</span><b class="num">{{ summary.active }}</b></div>
+  <div class="stat"><span>مستحقة الآن</span><b class="num {% if summary.due %}neg{% endif %}">{{ summary.due }}</b></div>
+  <div class="stat"><span>فواتير أُصدرت</span><b class="num">{{ summary.invoices }}</b></div>
+</div>
+
+{% if summary.due %}
+<div class="alert-danger"><b>{{ summary.due }} قوالب مستحقة</b>
+  <span>تُصدر فور فتح الصفحة أو بتشغيل المجدول اليومي.</span></div>
+{% endif %}
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="create">
+  <h2>قالب جديد</h2>
+  <div class="frow">
+    <label class="f grow">اسم القالب
+      <input type="text" name="name" placeholder="إيجار شهري" required>
+    </label>
+    <label class="f grow">العميل
+      <input type="text" name="customer_name" placeholder="اسم العميل" required>
+    </label>
+    <label class="f">التكرار
+      <select name="frequency">
+        {% for value, label in frequencies %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="f">أول إصدار
+      <input type="text" name="start_date_text" class="date-eg" inputmode="numeric" value="{{ today|date:'d/m/Y' }}">
+    </label>
+  </div>
+  <label class="check"><input type="checkbox" name="auto_post" value="1" checked>
+    ترحيل الفاتورة تلقائيًا (تدخل الدفتر فورًا)</label>
+  {% for i in "123" %}
+    <div class="frow pos-line">
+      <label class="f grow">البيان
+        <input type="text" name="description[]" placeholder="بيان البند">
+      </label>
+      <label class="f">الكمية
+        <input type="text" name="quantity[]" inputmode="decimal" class="num" placeholder="1">
+      </label>
+      <label class="f">السعر
+        <input type="text" name="unit_price[]" inputmode="decimal" class="num" placeholder="0">
+      </label>
+    </div>
+  {% endfor %}
+  <button class="primary">إنشاء القالب</button>
+</form>
+
+<h2>القوالب</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>القالب</th><th>العميل</th><th>التكرار</th><th>الإصدار القادم</th><th>آخر إصدار</th><th class="num">أُصدر</th><th>الحالة</th><th></th></tr></thead>
+  <tbody>
+  {% for r in recurring %}
+    <tr{% if r.is_active and r.next_run_date <= today %} class="over-row"{% endif %}>
+      <td>{{ r.name }}</td>
+      <td>{{ r.customer_name }}</td>
+      <td>{{ r.get_frequency_display }}</td>
+      <td>{{ r.next_run_date|date:"d/m/Y" }}</td>
+      <td>{{ r.last_run_date|date:"d/m/Y"|default:"—" }}</td>
+      <td class="num">{{ r.created_count }}</td>
+      <td>{% if r.is_active %}<span class="badge paid">نشط</span>{% else %}<span class="badge">موقوف</span>{% endif %}</td>
+      <td class="acts">
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="run"><input type="hidden" name="id" value="{{ r.id }}">
+          <button class="btn small">إصدار الآن</button>
+        </form>
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ r.id }}">
+          <button class="btn small">{% if r.is_active %}إيقاف{% else %}تشغيل{% endif %}</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="empty">لا قوالب بعد — أنشئ أول قالب من الأعلى.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for r in recurring %}
+    <div class="mcard">
+      <div class="r1"><b>{{ r.name }}</b>
+        {% if r.is_active %}<span class="badge paid">نشط</span>{% else %}<span class="badge">موقوف</span>{% endif %}</div>
+      <div class="r2"><span>العميل</span><b>{{ r.customer_name }}</b></div>
+      <div class="r2"><span>التكرار</span><b>{{ r.get_frequency_display }}</b></div>
+      <div class="r2"><span>الإصدار القادم</span><b class="num">{{ r.next_run_date|date:"d/m/Y" }}</b></div>
+      <div class="r2"><span>آخر إصدار</span><b class="num">{{ r.last_run_date|date:"d/m/Y"|default:"—" }}</b></div>
+      <div class="r2"><span>أُصدر</span><b class="num">{{ r.created_count }}</b></div>
+      <form method="post" class="mcard-form">{% csrf_token %}
+        <input type="hidden" name="action" value="run"><input type="hidden" name="id" value="{{ r.id }}">
+        <button class="btn small">إصدار الآن</button>
+      </form>
+      <form method="post" class="mcard-form">{% csrf_token %}
+        <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ r.id }}">
+        <button class="btn small">{% if r.is_active %}إيقاف{% else %}تشغيل{% endif %}</button>
+      </form>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا قوالب بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

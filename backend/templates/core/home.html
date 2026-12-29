@@ -1,0 +1,98 @@
+{% extends "base_app.html" %}
+{% block title %}الرئيسية — بوصلة{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>مساء الخير{% if user.first_name %}، {{ user.first_name }}{% endif %}</h1>
+    <p>{{ company.name_ar }} · {{ period_label }} · الأرقام بعملة {{ company.currency_code }}</p>
+  </div>
+  <div class="acts">
+    {% if 'sales' in enabled_app_keys %}<a class="btn primary" href="{% url 'invoice_create' %}">فاتورة جديدة</a>{% endif %}
+    {% if 'cash' in enabled_app_keys %}<a class="btn ghost" href="{% url 'payment_create' %}">سند قبض</a>{% endif %}
+    {% if 'books' in enabled_app_keys %}<a class="btn ghost" href="{% url 'journal_create' %}">قيد يومية</a>{% endif %}
+    {% if 'cash' in enabled_app_keys %}<a class="btn ghost" href="{% url 'bank_statement_create' %}">كشف بنكي</a>{% endif %}
+    {% if 'hr' in enabled_app_keys %}<a class="btn ghost" href="{% url 'run_create' %}">مسيّر رواتب</a>{% endif %}
+  </div>
+</div>
+
+<div class="kpis">
+  {% for k in kpi %}
+  <div class="kpi" style="--i:{{ forloop.counter0 }}" data-kpi="{{ k.key }}" data-value="{{ k.raw }}">
+    <span class="k-t">{{ k.t }}</span>
+    <div class="k-v num">{{ k.v }}<i>{{ k.unit }}</i></div>
+    {% if k.pct is not None %}
+      <div class="k-d">
+        <span class="pill {% if k.pct >= 0 %}up{% else %}down{% endif %} num">
+          {% if k.pct >= 0 %}▲{% else %}▼{% endif %} {{ k.pct|floatformat:1 }}%</span>
+        <span class="k-n">{{ k.den }}</span>
+      </div>
+    {% else %}
+      <div class="k-d"><span class="k-n">{{ k.den }}</span></div>
+    {% endif %}
+    {% if k.url %}<a class="k-link" href="{{ k.url }}">{{ k.report }} ←</a>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+<p class="muted k-note">كل رقم فوق مقروء من تقريره التفصيلي نفسه — الرابط أسفل الكارت يفتح التقرير على نفس الفترة للمطابقة.</p>
+
+<div class="grid2">
+  <section class="card">
+    <header class="c-head">
+      <h2>الإيراد في ٦ أشهر</h2>
+      <span class="c-note">إجمالي الفواتير المعتمدة بعد المرتجعات</span>
+    </header>
+    <div class="chart-wrap">{{ series_svg|safe }}</div>
+  </section>
+
+  <section class="card">
+    <header class="c-head">
+      <h2>أعمار الذمم المدينة</h2>
+      <span class="c-note">الرصيد المفتوح موزّعًا على أيام التأخر</span>
+    </header>
+    <div class="aging">
+      <div class="donut-wrap">{{ donut_svg|safe }}</div>
+      <ul class="legend">
+        {% for b in buckets %}
+        <li><span class="sw s{{ forloop.counter0 }}"></span>
+          <span class="lb">{{ b.k }} يوم</span>
+          <span class="vl num">{{ b.v }}</span>
+          <span class="pc num">{{ b.pct|floatformat:0 }}%</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div class="grid2">
+  <section class="card">
+    <header class="c-head">
+      <h2>أكبر العملاء</h2>
+      <span class="c-note">{{ period_label }} · بعد المرتجعات</span>
+    </header>
+    <div class="chart-wrap">{{ top_svg|safe }}</div>
+  </section>
+
+  <section class="card">
+    <header class="c-head">
+      <h2>آخر الفواتير</h2>
+      <a class="c-link" href="{% url 'invoice_list' %}">الكل ←</a>
+    </header>
+    <table class="tbl">
+      <thead><tr><th>الفاتورة</th><th>العميل</th><th>التاريخ</th><th class="num">الإجمالي</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for inv in recent %}
+        <tr>
+          <td class="num"><a href="{% url 'invoice_detail' inv.id %}">{{ inv.doc_number|default:inv.id }}</a></td>
+          <td>{{ inv.customer_name|truncatechars:20 }}</td>
+          <td class="num">{{ inv.posting_date|date:"Y-m-d" }}</td>
+          <td class="num">{{ inv.grand_total|floatformat:2 }}</td>
+          <td><span class="st {{ inv.status }}">{{ inv.get_status_display }}</span></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="empty">لا فواتير في هذه الفترة. ابدأ بفاتورة جديدة.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

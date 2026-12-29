@@ -1,0 +1,88 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}الموازنات — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>الموازنات التقديرية</h1>
+  <div class="acts">
+    <a class="btn no-print" href="{% url 'budget_vs_actual' %}">مقارنة الموازنة</a>
+    <a class="btn no-print" href="{% url 'variance_report' %}">تقرير الانحراف</a>
+  </div>
+</div>
+<p class="muted">بند موازنة لكل مركز تكلفة وحساب وفترة. الموازنة مقياس للمقارنة، لا تدخل الدفتر ولا تغيّر ربحًا.</p>
+
+{% if over_count %}
+<div class="alert-danger">
+  <b>{{ over_count }} بند موازنة تجاوز فعْله داخل مركزه</b>
+  <span>إجمالي التجاوز <b class="num">{{ over_total|money }}</b> — <a href="{% url 'variance_report' %}">تقرير الانحراف</a></span>
+</div>
+{% endif %}
+
+<form method="post" class="card filters">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="create">
+  <label>الفترة
+    <select name="period">
+      {% for p in periods %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>مركز التكلفة
+    <select name="cost_center">
+      {% for c in cost_centers %}<option value="{{ c.id }}">{% if c.parent %}{{ c.parent.name }} › {% endif %}{{ c.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>الحساب
+    <select name="account">
+      {% for a in accounts %}<option value="{{ a.id }}">{{ a.code }} — {{ a.name_ar }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>المبلغ
+    <input type="text" name="amount" inputmode="decimal" placeholder="10000" required>
+  </label>
+  <button class="primary">إضافة</button>
+</form>
+
+<h2>بنود الموازنة والفعلي</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الفترة</th><th>مركز التكلفة</th><th>الحساب</th><th class="num">الموازنة</th><th class="num">الفعلي</th><th class="num">الفرق</th><th class="num">النسبة</th><th></th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr{% if row.over_budget %} class="over-row"{% endif %}>
+      <td>{{ row.period.name }}</td>
+      <td>{{ row.cost_center.name }}</td>
+      <td>{{ row.account.code }} — {{ row.account.name_ar }}{% if row.over_budget %} <span class="badge {% if row.severity == 'sharp' %}sharp{% else %}over{% endif %}">{% if row.severity == 'sharp' %}تجاوز حاد{% else %}تجاوز{% endif %}</span>{% endif %}</td>
+      <td class="num">{{ row.amount|money }}</td>
+      <td class="num">{{ row.actual|money }}</td>
+      <td class="num {% if row.gap_over %}neg{% endif %}">{{ row.gap_label }} {{ row.gap_amount|money }}</td>
+      <td class="num {% if row.over_budget %}neg{% endif %}">{% if row.variance_pct is not None %}{{ row.variance_pct|money }}٪{% else %}—{% endif %}</td>
+      <td class="acts">
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ row.budget.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="empty">لا موازنات بعد — أضف أول بند من الأعلى.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for row in rows %}
+    <div class="mcard">
+      <div class="r1"><b>{{ row.account.name_ar }}</b>
+        {% if row.over_budget %}<span class="badge {% if row.severity == 'sharp' %}sharp{% else %}over{% endif %}">{% if row.severity == 'sharp' %}تجاوز حاد{% else %}تجاوز{% endif %}</span>{% endif %}</div>
+      <div class="r2"><span>الفترة</span><b class="num muted">{{ row.period.name }}</b></div>
+      <div class="r2"><span>مركز التكلفة</span><b>{{ row.cost_center.name }}</b></div>
+      <div class="r2"><span>الموازنة</span><b class="num">{{ row.amount|money }}</b></div>
+      <div class="r2"><span>الفعلي</span><b class="num">{{ row.actual|money }}</b></div>
+      <div class="r2"><span>الفرق</span><b class="num {% if row.gap_over %}neg{% endif %}">{{ row.gap_label }} {{ row.gap_amount|money }}</b></div>
+      <form method="post" class="mcard-form">{% csrf_token %}
+        <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ row.budget.id }}">
+        <button class="btn small danger">حذف البند</button>
+      </form>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا موازنات بعد — أضف أول بند من الأعلى.</div></div>
+  {% endfor %}
+</div>
+<p class="muted small">الفعلي هنا محسوب داخل مركز التكلفة وفروعه فقط؛ للمقارنة على مستوى الحساب عبر كل المراكز استخدم <a href="{% url 'variance_report' %}">تقرير الانحراف</a>.</p>
+{% endblock %}

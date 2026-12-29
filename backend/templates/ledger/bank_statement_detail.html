@@ -1,0 +1,143 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}{{ statement.name }} — {{ company.name_ar }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ statement.name }} <span class="st {% if statement.status == 'reconciled' %}paid{% else %}draft{% endif %}">{{ statement.get_status_display }}</span></h1>
+    <p>{{ statement.bank_account.code }} — {{ statement.bank_account.name_ar }} · {{ statement.period_start|date:"d/m/Y" }} إلى {{ statement.period_end|date:"d/m/Y" }}</p>
+  </div>
+  <div class="acts">
+    <form method="post" action="{% url 'bank_statement_match' statement.pk %}">{% csrf_token %}
+      <button class="btn primary" type="submit">مطابقة تلقائية</button>
+    </form>
+    <a class="btn" href="{% url 'bank_statement_list' %}">الكشوف</a>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><span class="num">{{ report.book_balance|money }}</span><span>رصيد الدفاتر</span></div>
+  <div class="stat"><span class="num">{{ report.statement_balance|money }}</span><span>رصيد الكشف</span></div>
+  <div class="stat"><span class="num">{{ report.difference|money }}</span><span>الفرق</span></div>
+  <div class="stat"><span class="num" dir="ltr">{{ report.matched_count }} / {{ report.line_count }}</span><span>سطور مطابقة</span></div>
+</div>
+
+{% if not report.closing_matches %}
+<div class="msg error">رصيد الكشف المحسوب {{ report.statement_balance|money }} لا يساوي الرصيد المكتوب {{ report.closing_balance|money }}.</div>
+{% endif %}
+{% if report.balanced %}
+<div class="msg success">الفرق مفسّر بالكامل: بنود دفاتر {{ report.book_total|money }} وبنود بنك {{ report.bank_total|money }}.</div>
+{% else %}
+<div class="msg error">الفرق غير مفسّر: {{ report.difference|money }} مقابل {{ report.explained|money }} من البنود.</div>
+{% endif %}
+
+<section class="card">
+  <header class="c-head">
+    <h2>سطور الكشف</h2>
+    <form method="post" action="{% url 'bank_import_csv' statement.pk %}" enctype="multipart/form-data" class="csv-form">
+      {% csrf_token %}
+      <input type="file" name="file" accept=".csv,text/csv" required>
+      <button class="btn small" type="submit">استيراد CSV</button>
+    </form>
+  </header>
+  {% if rows %}
+  <table class="tbl recon">
+    <thead>
+      <tr><th>التاريخ</th><th>الوصف</th><th class="num">مدين</th><th class="num">دائن</th>
+          <th>الحالة</th><th>الإجراء</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr class="{% if row.line.is_excluded %}is-excluded{% elif row.line.matched_entry_id %}is-matched{% endif %}">
+        <td class="num">{{ row.line.transaction_date|date:"d/m/Y" }}</td>
+        <td>{{ row.line.description }}{% if row.line.reference %}<span class="muted"> · {{ row.line.reference }}</span>{% endif %}</td>
+        <td class="num">{% if row.debit %}{{ row.debit|money }}{% else %}—{% endif %}</td>
+        <td class="num">{% if row.credit %}{{ row.credit|money }}{% else %}—{% endif %}</td>
+        <td>
+          {% if row.line.is_excluded %}
+            <span class="st cancelled">مستبعد</span>
+            {% if row.line.exclude_reason %}<span class="muted">{{ row.line.exclude_reason }}</span>{% endif %}
+          {% elif row.line.matched_entry_id %}
+            <span class="st paid">مطابق</span>
+            <span class="muted">قيد #{{ row.line.matched_entry.posting_id }}</span>
+          {% else %}
+            <span class="st draft">غير مطابق</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if row.line.matched_entry_id %}
+          <form method="post" action="{% url 'bank_line_unmatch' statement.pk row.line.pk %}"
+                data-confirm="سيُلغى ربط هذا السطر بالقيد — السطر يرجع غير مطابق.">
+            {% csrf_token %}<button class="btn small" type="submit">إلغاء المطابقة</button>
+          </form>
+          {% elif row.line.is_excluded %}
+          <form method="post" action="{% url 'bank_line_include' statement.pk row.line.id %}">
+            {% csrf_token %}<button class="btn small" type="submit">إرجاع</button>
+          </form>
+          {% elif row.candidates %}
+          <form method="post" action="{% url 'bank_line_match' statement.pk row.line.pk %}" class="inline-form">
+            {% csrf_token %}
+            <select name="entry_id" class="cand">
+              {% for cand in row.candidates %}
+              <option value="{{ cand.entry.id }}">
+                {{ cand.entry.posting_date|date:"d/m/Y" }} · {{ cand.entry.posting.voucher_type }} #{{ cand.entry.posting_id }} · {{ cand.score }}٪
+              </option>
+              {% endfor %}
+            </select>
+            <button class="btn small primary" type="submit">مطابقة</button>
+          </form>
+          {% else %}
+          <span class="muted">لا مرشّح مطابق</span>
+          {% endif %}
+          {% if not row.line.matched_entry_id and not row.line.is_excluded %}
+          <form method="post" action="{% url 'bank_line_reconcile' statement.pk row.line.id %}" class="inline-form"
+                data-confirm="ستُنشأ تسوية على هذا السطر (أو يُعلَّم للمراجعة) — لا تُحذف الحركة.">
+            {% csrf_token %}
+            <select name="kind" class="cand">
+              <option value="fee">عمولة بنك</option>
+              <option value="rounding">فرق تقريب</option>
+              <option value="unknown">تعليم للمراجعة</option>
+            </select>
+            <button class="btn small" type="submit">تسوية</button>
+          </form>
+          <form method="post" action="{% url 'bank_line_exclude' statement.pk row.line.id %}" class="inline-form"
+                data-confirm="سيُستبعد السطر من المطابقة — يبقى ظاهرًا لكنه لا يدخل النسبة.">
+            {% csrf_token %}
+            <input type="hidden" name="reason" value="مستبعد يدويًا">
+            <button class="btn small" type="submit">استبعاد</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2"><b>الإجماليات</b></td>
+        <td class="num"><b>{{ debit_total|money }}</b></td>
+        <td class="num"><b>{{ credit_total|money }}</b></td>
+        <td colspan="2" class="muted">غير مطابق: {{ unmatched_count }} سطر{% if report.excluded_count %} · مستبعد: {{ report.excluded_count }}{% endif %}</td>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+  <div class="empty">لا سطور. أضفها عند الإنشاء أو استورد CSV.</div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <header class="c-head"><h2>بنود في الدفاتر ولم تظهر بالكشف</h2><span class="c-note">{{ report.book_total|money }} {{ company.currency_code }}</span></header>
+  {% if report.book_items %}
+  <table class="tbl">
+    <thead><tr><th>التاريخ</th><th>المستند</th><th class="num">المبلغ</th></tr></thead>
+    <tbody>
+      {% for entry in report.book_items %}
+      <tr><td class="num">{{ entry.date|date:"d/m/Y" }}</td><td>{{ entry.voucher }}</td>
+          <td class="num">{{ entry.amount|money }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">لا بنود معلقة — كل حركة بنكية في الدفاتر ظهرت في الكشف.</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}تعديل كشف بنكي — {{ company.name_ar }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>تعديل بيانات الكشف</h1>
+    <p>{{ statement.bank_account.code }} — {{ statement.bank_account.name_ar }} · السطور {{ statement.lines.count }} والمطابقة بتفضل زي ما هي</p>
+  </div>
+  <div class="acts"><a class="btn" href="{% url 'bank_statement_detail' statement.pk %}">رجوع للكشف</a></div>
+</div>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="card" style="border-color:var(--b-danger);color:var(--b-danger);margin-bottom:10px">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<form method="post" class="card acct-form">
+  {% csrf_token %}
+  <div class="acct-grid">
+    <label>اسم الكشف
+      <input type="text" name="name" value="{{ statement.name }}" placeholder="كشف يناير">
+    </label>
+    <label>الحساب البنكي
+      <input type="text" value="{{ statement.bank_account.code }} — {{ statement.bank_account.name_ar }}" disabled>
+    </label>
+    <label>بداية الفترة
+      <input type="text" name="period_start_text" dir="ltr" value="{{ statement.period_start|date:'d/m/Y' }}" placeholder="01/12/2026">
+    </label>
+    <label>نهاية الفترة
+      <input type="text" name="period_end_text" dir="ltr" value="{{ statement.period_end|date:'d/m/Y' }}" placeholder="31/12/2026">
+    </label>
+    <label>الرصيد الافتتاحي
+      <input type="text" name="opening_balance" dir="ltr" value="{{ statement.opening_balance|floatformat:'-2' }}">
+    </label>
+    <label>الرصيد الختامي
+      <input type="text" name="closing_balance" dir="ltr" value="{{ statement.closing_balance|floatformat:'-2' }}">
+    </label>
+  </div>
+  <div class="acct-acts">
+    <button class="btn primary" type="submit">حفظ</button>
+    <a class="btn" href="{% url 'bank_statement_detail' statement.pk %}">إلغاء</a>
+  </div>
+</form>
+
+<form method="post" action="{% url 'bank_statement_delete' statement.pk %}" class="card" style="margin-top:12px">
+  {% csrf_token %}
+  <b>حذف الكشف</b>
+  <p class="muted">الحذف بيمسح الكشف وسطوره. مرفوض لو فيه سطور مطابقة — ألغي المطابقة الأول عشان الأثر المحاسبي ما يضيعش.</p>
+  <button class="btn danger" type="submit">احذف الكشف</button>
+</form>
+{% endblock %}

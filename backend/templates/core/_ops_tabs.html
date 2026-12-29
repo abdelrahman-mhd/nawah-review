@@ -1,0 +1,6 @@
+<div class="tabs">
+  <a class="tab {% if tab == 'approvals' %}on{% endif %}" href="{% url 'approvals' %}">الموافقات</a>
+  <a class="tab {% if tab == 'periods' %}on{% endif %}" href="{% url 'periods' %}">الفترات</a>
+  <a class="tab {% if tab == 'team' %}on{% endif %}" href="{% url 'team' %}">الفريق</a>
+  <a class="tab {% if tab == 'audit' %}on{% endif %}" href="{% url 'audit' %}">سجل التدقيق</a>
+</div>

@@ -1,0 +1,88 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}كشف حساب {{ statement.party }} — {{ company.name_ar }}{% endblock %}
+{% block print_title %}كشف حساب{% endblock %}
+{% block content %}
+<div class="print-brand-wrap no-print-hide">{% include "ledger/_print_brand.html" %}</div>
+<div class="page-head no-print">
+  <div>
+    <h1>كشف حساب — {{ statement.party }}</h1>
+    <p>كل الفواتير والمرتجعات والسندات، مرتبة من الأقدم · الرصيد الختامي {{ statement.closing|money }} {{ company.currency_code }}</p>
+  </div>
+  <div class="acts no-print">
+    <a class="btn" href="{% url 'export_party_statement' statement.party %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">تصدير CSV</a>
+  </div>
+  <div class="acts">
+    <button class="btn primary" type="button" id="print-btn">طباعة / PDF</button>
+    <a class="btn" href="?{% if from_text %}from={{ from_text }}&{% endif %}{% if to_text %}to={{ to_text }}&{% endif %}format=csv">تصدير CSV</a>
+    {% if party.email %}
+    <a class="btn" href="mailto:{{ party.email }}?subject={{ 'كشف حساب'|urlencode }}%20{{ statement.party|urlencode }}&body={{ 'كشف حساب'|urlencode }}%20{{ statement.party|urlencode }}%20-%20{{ 'الرصيد الختامي'|urlencode }}%20{{ statement.closing }}%20{{ company.currency_code|urlencode }}">إرسال بالبريد</a>
+    {% endif %}
+    <a class="btn" href="{% url 'party_list' %}">القائمة</a>
+  </div>
+</div>
+
+<form method="get" class="filters no-print">
+  <label class="f">من تاريخ
+    <input type="text" name="from" class="date-eg" inputmode="numeric" placeholder="01/01/2026" value="{{ from_text }}">
+  </label>
+  <label class="f">إلى تاريخ
+    <input type="text" name="to" class="date-eg" inputmode="numeric" placeholder="31/12/2026" value="{{ to_text }}">
+  </label>
+  <button class="btn">تحديث الفترة</button>
+  <a class="btn ghost" href="?">كل الفترة</a>
+</form>
+
+<article class="invoice-sheet">
+  <header class="sheet-head">
+    <div class="sheet-brand">
+      <span class="mark">{% include "core/_mark.html" with size=22 color="#ffffff" %}</span>
+      <div>
+        <h1>{{ company.name_ar }}</h1>
+        <p class="muted">بوصلة — محاسبة المنشآت</p>
+      </div>
+    </div>
+    <div class="sheet-meta">
+      <div><span class="label">الطرف</span><strong>{{ statement.party }}</strong></div>
+      <div><span class="label">تاريخ الكشف</span><strong class="num">{{ report_date|date:"d/m/Y" }}</strong></div>
+      <div><span class="label">العملة</span><strong>{{ company.currency_code }}</strong></div>
+    </div>
+  </header>
+
+  <div class="tw"><table class="grid sheet-lines">
+    <thead><tr><th>التاريخ</th><th>البيان</th><th class="num">مدين</th><th class="num">دائن</th><th class="num">الرصيد</th></tr></thead>
+    <tbody>
+    <tr class="opening-row">
+      <td class="num">{% if statement.date_from %}{{ statement.date_from|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+      <td><b>رصيد افتتاحي</b></td>
+      <td class="num"></td><td class="num"></td>
+      <td class="num"><b>{{ statement.opening|money }}</b></td>
+    </tr>
+    {% for row in statement.entries %}
+      <tr>
+        <td class="num">{{ row.date|date:"d/m/Y" }}</td>
+        <td>{{ row.label }}</td>
+        <td class="num">{{ row.debit|money }}</td>
+        <td class="num">{{ row.credit|money }}</td>
+        <td class="num">{{ row.balance|money }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="empty">لا حركة على هذا الطرف.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  <table class="sheet-totals">
+    <tr><td>إجمالي مدين الفترة</td><td class="num">{{ statement.total_debit|money }}</td></tr>
+    <tr><td>إجمالي دائن الفترة</td><td class="num">{{ statement.total_credit|money }}</td></tr>
+    <tr><td>الرصيد الافتتاحي</td><td class="num">{{ statement.opening|money }}</td></tr>
+    <tr class="grand"><td>الرصيد الختامي</td><td class="num">{{ statement.closing|money }} {{ company.currency_code }}</td></tr>
+  </table>
+  {% if not statement.reconciles %}
+  <p class="muted small no-print">تنبيه: الكشف لا يوازن — راجع حركة الطرف.</p>
+  {% endif %}
+
+  <footer class="sheet-foot muted">
+    صدرت من بوصلة — محاسبة المنشآت · {{ company.name_ar }}
+  </footer>
+</article>
+{% endblock %}

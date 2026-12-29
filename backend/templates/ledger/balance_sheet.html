@@ -1,0 +1,51 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}الميزانية العمومية — بوصلة{% endblock %}
+{% block print_title %}الميزانية العمومية{% endblock %}
+{% block content %}
+<div class="row-between"><h1>الميزانية العمومية</h1>
+  <a class="btn no-print" href="{% url 'export_balance_sheet' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">تصدير CSV</a>
+</div>
+<p class="muted">{{ company.name_ar }} · في {{ date_to }}{% if cost_center %} · مركز التكلفة: {{ cost_center.name }}{% endif %} · السنة المالية تبدأ {{ report.fiscal_year_start|date:"d/m/Y" }} · الأرقام بعملة {{ company.currency_code }}</p>
+
+<form method="get" class="card filters">
+  <label>في تاريخ
+    <input type="text" name="to_text" inputmode="numeric" class="date-eg" placeholder="31/12/2026" value="{{ date_to }}">
+  </label>
+  {% include "ledger/_cc_filter.html" %}
+  <button class="primary">تحديث</button>
+</form>
+
+<div class="bs-grid">
+  <section class="card bs-col">
+    <h2>الأصول <span class="num">{{ report.assets.total|money }}</span></h2>
+    {% include "ledger/_stmt_rows.html" with rows=report.assets.rows %}
+    {% if not report.assets.rows %}<p class="muted">لا أصول مسجّلة.</p>{% endif %}
+  </section>
+
+  <section class="card bs-col">
+    <h2>الالتزامات <span class="num">{{ report.liabilities.total|money }}</span></h2>
+    {% include "ledger/_stmt_rows.html" with rows=report.liabilities.rows %}
+    {% if not report.liabilities.rows %}<p class="muted">لا التزامات مسجّلة.</p>{% endif %}
+  </section>
+
+  <section class="card bs-col">
+    <h2>حقوق الملكية <span class="num">{{ report.equity.total|money }}</span></h2>
+    {% include "ledger/_stmt_rows.html" with rows=report.equity.rows %}
+    <div class="stmt-line">
+      <span>ربح الفترة (غير مُقفل)</span>
+      <span class="num">{{ report.profit_derived|money }}</span>
+    </div>
+    <p class="muted small">سطر مُشتق من الدفتر: لا يُضاف إلى حقوق الملكية إلا بقيد إقفال.</p>
+  </section>
+</div>
+
+<div class="stmt-line total bs-total">
+  <span>إجمالي الالتزامات وحقوق الملكية</span>
+  <span class="num">{{ report.total_liabilities_equity|money }}</span>
+</div>
+<div class="stmt-line {% if report.balanced %}ok{% else %}bad{% endif %} bs-diff">
+  <span>الفرق</span>
+  <span class="num">{{ report.difference|money }}</span>
+  {% if report.balanced %}<span class="badge posted">متوازنة</span>{% else %}<span class="badge draft">فرق غير مفسّر — راجع القيود</span>{% endif %}
+</div>
+{% endblock %}

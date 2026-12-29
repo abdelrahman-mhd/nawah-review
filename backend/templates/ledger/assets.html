@@ -1,0 +1,78 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}الأصول الثابتة — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>الأصول الثابتة</h1></div>
+<p class="muted">إهلاك شهري بالقسط الثابت: (التكلفة − القيمة التخريدية) ÷ عدد الشهور. كل شهر يُرحَّل مرة واحدة، والقيد مصروف إهلاك مدين / مجمع إهلاك دائن، ويظهر في قائمة الدخل.</p>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="frow">
+    <label class="f grow">اسم الأصل
+      <input type="text" name="name" placeholder="سيارة نقل" required>
+    </label>
+    <label class="f">التكلفة
+      <input type="text" name="cost" inputmode="decimal" class="num" placeholder="120000" required>
+    </label>
+    <label class="f">قيمة تخريدية
+      <input type="text" name="salvage_value" inputmode="decimal" class="num" placeholder="0">
+    </label>
+    <label class="f">العمر (شهور)
+      <input type="text" name="life_months" inputmode="numeric" class="num" placeholder="60" required>
+    </label>
+    <label class="f">تاريخ الشراء
+      <input type="text" name="start_date_text" class="date-eg" inputmode="numeric" placeholder="{{ today|date:'d/m/Y' }}" value="{{ today|date:'d/m/Y' }}">
+    </label>
+  </div>
+  <label class="check"><input type="checkbox" name="post_purchase" value="1" checked>
+    تسجيل شراء الأصل الآن (أصل ثابت مدين / الصندوق دائن)</label>
+  <button class="primary">إضافة الأصل</button>
+</form>
+
+<h2>الأصول والإهلاك</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الكود</th><th>الأصل</th><th class="num">التكلفة</th><th class="num">مجمع الإهلاك</th><th class="num">القيمة الدفترية</th><th class="num">إهلاك شهري</th><th>الحالة</th><th>ترحيل إهلاك</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.asset.code }}</td>
+      <td>{{ row.asset.name }}</td>
+      <td class="num">{{ row.asset.cost|money }}</td>
+      <td class="num">{{ row.asset.accumulated|money }}</td>
+      <td class="num">{{ row.asset.book_value|money }}</td>
+      <td class="num">{{ row.monthly|money }}</td>
+      <td><span class="badge {% if row.asset.status == 'active' %}posted{% else %}paid{% endif %}">{{ row.asset.get_status_display }}</span></td>
+      <td>
+        {% if row.asset.status == 'active' %}
+        <form method="post" action="{% url 'asset_depreciate' row.asset.id %}">{% csrf_token %}
+          <input type="text" name="period" class="small-input" placeholder="{{ current_period }}" value="{{ current_period }}">
+          <button class="button small">ترحيل</button>
+        </form>
+        {% else %}<span class="muted small">—</span>{% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="empty">لا أصول ثابتة بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for row in rows %}
+    <div class="mcard">
+      <div class="r1"><b>{{ row.asset.code }}</b><span class="badge {% if row.asset.status == 'active' %}posted{% else %}paid{% endif %}">{{ row.asset.get_status_display }}</span></div>
+      <div class="r1"><b>{{ row.asset.name }}</b></div>
+      <div class="r2"><span>التكلفة</span><b class="num">{{ row.asset.cost|money }}</b></div>
+      <div class="r2"><span>مجمع الإهلاك</span><b class="num">{{ row.asset.accumulated|money }}</b></div>
+      <div class="r2"><span>القيمة الدفترية</span><b class="num">{{ row.asset.book_value|money }}</b></div>
+      <div class="r2"><span>إهلاك شهري</span><b class="num">{{ row.monthly|money }}</b></div>
+      {% if row.asset.status == 'active' %}
+      <form method="post" action="{% url 'asset_depreciate' row.asset.id %}" class="mcard-form">{% csrf_token %}
+        <input type="text" name="period" value="{{ current_period }}" placeholder="{{ current_period }}">
+        <button class="button small">ترحيل إهلاك الشهر</button>
+      </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا أصول ثابتة بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

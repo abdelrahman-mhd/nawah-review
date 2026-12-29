@@ -1,0 +1,51 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}ميزان المراجعة — بوصلة{% endblock %}
+{% block print_title %}ميزان المراجعة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>ميزان المراجعة</h1>
+  <a class="btn no-print" href="{% url 'export_trial_balance' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">تصدير CSV</a>
+</div>
+<p class="muted">آخر تحديث {{ report.generated_at|date:"d/m/Y H:i" }} · يُبنى من الدفتر مباشرة{% if cost_center %} · مركز التكلفة: {{ cost_center.name }}{% endif %}</p>
+<form method="get" class="card filters">
+  <label>من
+    <input type="text" name="from_text" inputmode="numeric" class="date-eg" placeholder="01/01/2026"
+           value="{{ date_from }}" data-iso-target="tb_from_iso">
+    <input type="hidden" name="from" id="tb_from_iso" value="{{ report.date_from|date:'Y-m-d' }}">
+  </label>
+  <label>إلى
+    <input type="text" name="to_text" inputmode="numeric" class="date-eg" placeholder="31/12/2026"
+           value="{{ date_to }}" data-iso-target="tb_to_iso">
+    <input type="hidden" name="to" id="tb_to_iso" value="{{ report.date_to|date:'Y-m-d' }}">
+  </label>
+  {% include "ledger/_cc_filter.html" %}
+  <button class="primary">تحديث</button>
+</form>
+<table class="grid">
+  <thead><tr><th>الكود</th><th>الحساب</th><th class="num">رصيد افتتاحي</th><th class="num">مدين</th><th class="num">دائن</th><th class="num">رصيد ختامي</th></tr></thead>
+  <tbody>
+  {% for row in report.rows %}
+    <tr>
+      <td>{{ row.account__code }}</td>
+      <td>{{ row.account__name_ar }}</td>
+      <td class="num">{{ row.opening|money }}</td>
+      <td class="num">{{ row.debit|money }}</td>
+      <td class="num">{{ row.credit|money }}</td>
+      <td class="num {% if row.closing < 0 %}neg{% endif %}">{{ row.closing|money }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="empty">لا توجد قيود مرحّلة بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <th colspan="2">الإجمالي</th>
+      <th class="num">{{ report.opening_total|money }}</th>
+      <th class="num">{{ report.total_debit|money }}</th>
+      <th class="num">{{ report.total_credit|money }}</th>
+      <th class="num">{{ report.closing_total|money }}
+        {% if report.balanced %}<span class="badge posted">متوازن</span>{% else %}<span class="badge draft">غير متوازن</span>{% endif %}
+      </th>
+    </tr>
+  </tfoot>
+</table>
+{% endblock %}

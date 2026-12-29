@@ -1,0 +1,10 @@
+{% extends "base_app.html" %}
+{% block title %}أكواد الاستعادة — بوصلة{% endblock %}
+{% block content %}
+<h1>أكواد الاستعادة</h1>
+<p class="msg">كل كود يُستخدم مرة واحدة. احفظها في مكان آمن — لن تُعرض مرة أخرى.</p>
+<ul class="codes" dir="ltr">
+  {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+</ul>
+<a class="button primary" href="{% url 'dashboard' %}">تم، احفظتها</a>
+{% endblock %}

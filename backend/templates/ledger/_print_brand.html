@@ -1,0 +1,15 @@
+{% load nawah_extras %}
+<div class="print-brand"{% if brand.accent %} style="--brand-accent: {{ brand.accent }}"{% endif %}>
+  {% if brand.logo and print_template.show_logo or brand.logo and not print_template %}
+    <span class="brand-logo-box"><img class="brand-logo" src="{{ brand.logo.url }}" alt="{{ company.name_ar }}"></span>
+  {% else %}
+    <span class="brand-mark">{{ brand.monogram }}</span>
+  {% endif %}
+  <div class="brand-text">
+    <b>{{ company.name_ar }}</b>
+    {% if brand.address %}<span>{{ brand.address }}</span>{% endif %}
+    {% if brand.phone %}<span>{{ brand.phone }}</span>{% endif %}
+    {% if brand.tax_number %}<span>رقم ضريبي: {{ brand.tax_number }}</span>{% endif %}
+  </div>
+  {% if print_template.header_note %}<p class="brand-note">{{ print_template.header_note }}</p>{% endif %}
+</div>

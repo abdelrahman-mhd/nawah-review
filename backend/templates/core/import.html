@@ -1,0 +1,82 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}استيراد البيانات — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>استيراد عملاء وأصناف</h1></div>
+<p class="muted">ارفع ملف CSV أو Excel. أعمدة الملف يُفضَّل أن تكون: الاسم، النوع، الهاتف، البريد، الرقم الضريبي، حد الائتمان — أو لللأصناف: الكود، الاسم، الوحدة، سعر التقييم. الأعمدة الإنجليزية مقبولة أيضًا.</p>
+
+{% if preview %}
+  <div class="stats">
+    <div class="stat"><span>سطور الملف</span><b class="num">{{ batch.total_rows }}</b></div>
+    <div class="stat"><span>صالحة للاستيراد</span><b class="num">{{ batch.valid_rows }}</b></div>
+    <div class="stat"><span>فيها أخطاء</span><b class="num {% if batch.error_rows %}neg{% endif %}">{{ batch.error_rows }}</b></div>
+  </div>
+
+  {% if batch.valid_rows %}
+  <form method="post" class="card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="commit">
+    <input type="hidden" name="batch" value="{{ batch.id }}">
+    <div class="row-between">
+      <p class="muted">سيُضاف {{ batch.valid_rows }} سطرًا إلى {{ batch.get_kind_display }}. السطور التي فيها أخطاء لن تُضاف.</p>
+      <button class="primary">استورد {{ batch.valid_rows }} سطرًا</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="empty">لا سطر صالح في هذا الملف — صحّح الأخطاء في الأسفل وارفعه مرة أخرى.</div>
+  {% endif %}
+
+  {% if batch.errors_json %}
+  <h2>الأخطاء ({{ batch.error_rows }})</h2>
+  <div class="tw desk-only"><table class="grid">
+    <thead><tr><th>السطر في الملف</th><th>الاسم/الكود</th><th>السبب</th></tr></thead>
+    <tbody>
+    {% for error in batch.errors_json %}
+      <tr><td class="num">{{ error.row }}</td><td>{{ error.name }}</td><td class="neg">{{ error.message }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="mob-cards">
+    {% for error in batch.errors_json %}
+      <div class="mcard">
+        <div class="r1"><b>سطر {{ error.row }}</b><span>{{ error.name }}</span></div>
+        <div class="r2"><span class="neg">{{ error.message }}</span></div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <p><a class="btn" href="{% url 'import_start' %}">رفع ملف آخر</a></p>
+{% else %}
+  <form method="post" enctype="multipart/form-data" class="card filters">
+    {% csrf_token %}
+    <label>نوع البيانات
+      <select name="kind">
+        {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>الملف (CSV أو XLSX)
+      <input type="file" name="file" accept=".csv,.xlsx,.xlsm" required>
+    </label>
+    <button class="primary">معاينة</button>
+  </form>
+
+  <h2>آخر الدفعات</h2>
+  <table class="grid">
+    <thead><tr><th>الملف</th><th>النوع</th><th class="num">سطور</th><th class="num">أُضيف</th><th class="num">أخطاء</th><th>الحالة</th></tr></thead>
+    <tbody>
+    {% for batch in recent %}
+      <tr>
+        <td>{{ batch.filename }}</td>
+        <td>{{ batch.get_kind_display }}</td>
+        <td class="num">{{ batch.total_rows }}</td>
+        <td class="num">{{ batch.created_rows }}</td>
+        <td class="num">{{ batch.error_rows }}</td>
+        <td>{% if batch.status == 'done' %}<span class="badge ok">تم</span>{% else %}<span class="badge">معاينة</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="empty">لا استيراد بعد.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}

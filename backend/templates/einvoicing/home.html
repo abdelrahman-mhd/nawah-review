@@ -1,0 +1,92 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}الفاتورة الإلكترونية — بوصلة{% endblock %}
+{% block content %}
+<h1>الفاتورة الإلكترونية</h1>
+
+<div class="stats">
+  <div class="stat"><span class="num">{{ documents|length }}</span><span>مستندات مجهّزة</span></div>
+  <div class="stat"><span class="num">{{ pending_count }}</span><span>فواتير لم تُجهّز</span></div>
+  <div class="stat"><span class="num">{% if profile.ready %}جاهز{% else %}ناقص{% endif %}</span><span>ملف المُصدر</span></div>
+</div>
+
+<h2>ملف المُصدر</h2>
+<form method="post" class="card form">
+  {% csrf_token %}
+  <div class="row">
+    <label>الرقم الضريبي <input type="text" name="tax_registration_number" value="{{ profile.tax_registration_number }}"></label>
+    <label>كود النشاط <input type="text" name="activity_code" value="{{ profile.activity_code }}" placeholder="9478"></label>
+  </div>
+  <div class="row">
+    <label>كود الفرع <input type="text" name="branch_id" value="{{ profile.branch_id }}"></label>
+    <label>المحافظة <input type="text" name="governate" value="{{ profile.governate }}"></label>
+  </div>
+  <div class="row">
+    <label>المدينة <input type="text" name="region_city" value="{{ profile.region_city }}"></label>
+    <label>الشارع <input type="text" name="street" value="{{ profile.street }}"></label>
+  </div>
+  <div class="row">
+    <label>رقم المبنى <input type="text" name="building_number" value="{{ profile.building_number }}"></label>
+    <label>البيئة
+      <select name="environment">
+        <option value="sandbox" {% if profile.environment == "sandbox" %}selected{% endif %}>تجريبي</option>
+        <option value="production" {% if profile.environment == "production" %}selected{% endif %}>إنتاج</option>
+      </select>
+    </label>
+  </div>
+  <div class="check-row">
+    <label class="checkbox"><input type="checkbox" name="is_active" {% if profile.is_active %}checked{% endif %}>
+      مُفعّل لإرسال الفواتير إلى مصلحة الضرائب</label>
+  </div>
+  <button class="primary">حفظ</button>
+</form>
+
+<h2>فواتير جاهزة للتجهيز</h2>
+<table class="grid">
+  <thead><tr><th>الفاتورة</th><th>العميل</th><th class="num">الإجمالي</th><th></th></tr></thead>
+  <tbody>
+  {% for invoice in pending %}
+    <tr>
+      <td>{{ invoice.doc_number|default:invoice.id }}</td>
+      <td>{{ invoice.customer_name }}</td>
+      <td class="num">{{ invoice.grand_total|money }}</td>
+      <td>
+        <form method="post" action="{% url 'eta_prepare' invoice.id %}" class="inline">
+          {% csrf_token %}<button class="link">تجهيز</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4" class="empty">كل الفواتير مرحّلة ومجهّزة.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>المستندات</h2>
+<form method="post" action="{% url 'eta_submit_all' %}">{% csrf_token %}
+  <button class="primary">إرسال كل المنتظر</button>
+</form>
+<table class="grid">
+  <thead><tr><th>الداخلية</th><th>العميل</th><th>الحالة</th><th>معرّف المصلحة</th><th class="num">محاولات</th><th>آخر خطأ</th><th></th></tr></thead>
+  <tbody>
+  {% for document in documents %}
+    <tr>
+      <td>{{ document.internal_id }}</td>
+      <td>{{ document.invoice.customer_name }}</td>
+      <td><span class="badge {{ document.status }}">{{ document.get_status_display }}</span></td>
+      <td>{{ document.eta_uuid|default:"—" }}</td>
+      <td class="num">{{ document.attempts }}</td>
+      <td>{{ document.last_error|default:"—" }}</td>
+      <td>
+        {% if document.status != "accepted" %}
+        <form method="post" action="{% url 'eta_submit' document.id %}" class="inline">
+          {% csrf_token %}<button class="link">إرسال</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="empty">لا مستندات بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

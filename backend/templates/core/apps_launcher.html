@@ -1,0 +1,39 @@
+{% extends "base_app.html" %}
+{% block title %}التطبيقات — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between">
+  <h1>التطبيقات</h1>
+  <span class="acts">
+    {% if can_manage %}<a class="btn ghost" href="{% url 'app_settings' %}">إدارة التطبيقات</a>{% endif %}
+  </span>
+</div>
+<p class="muted">{{ company.name_ar }} · {{ card_count }} تطبيق مفعّل. كل تطبيق بيفتح شاشته وقوائمه وتقاريره، وتقدر تفعّل أو توقف اللي محتاجه — والتطبيقات الفرعية بتتفعّل من جوه تطبيقها.</p>
+
+<div class="app-grid">
+  {% for card in cards %}
+    <section class="app-card">
+      <header class="app-head">
+        <span class="app-ico"><svg viewBox="0 0 20 20">{{ card.icon|safe }}</svg></span>
+        <span class="app-ttl"><b>{{ card.name }}</b><i>{{ card.tagline }}</i></span>
+      </header>
+      <p class="app-desc">{{ card.desc }}</p>
+      {% if card.children %}
+        <div class="sub-chips">
+          {% for child in card.children %}
+            <a class="sub-chip" href="{{ child.url }}">
+              <svg viewBox="0 0 20 20">{{ child.icon|safe }}</svg><span>{{ child.name }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% elif card.links %}
+        <div class="app-links">
+          {% for link in card.links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+        </div>
+      {% endif %}
+      <a class="btn primary app-open" href="{{ card.url }}">افتح {{ card.name }}</a>
+    </section>
+  {% empty %}
+    <div class="card empty">مفيش تطبيقات مفعّلة. فعّل اللي محتاجه من «إدارة التطبيقات».</div>
+  {% endfor %}
+</div>
+{% endblock %}

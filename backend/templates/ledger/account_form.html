@@ -1,0 +1,86 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}{% if account %}تعديل حساب{% else %}حساب جديد{% endif %} — {{ company.name_ar }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if account %}تعديل حساب{% else %}حساب جديد{% endif %}</h1>
+    <p>{% if account %}الكود {{ account.code }} · {{ account.path }}{% else %}الحساب بيتضاف لشجرة الحسابات فورًا، والترحيل عليه يبدأ من أول قيد.{% endif %}</p>
+  </div>
+  <div class="acts"><a class="btn" href="{% url 'accounts_tree' %}">دليل الحسابات</a></div>
+</div>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="card" style="border-color:var(--b-danger);color:var(--b-danger);margin-bottom:10px">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<form method="post" class="card acct-form">
+  {% csrf_token %}
+  <div class="acct-grid">
+    <label>الكود
+      <input type="text" name="code" required dir="ltr" autocomplete="off"
+             value="{{ account.code|default:'' }}" placeholder="1101">
+    </label>
+    <label>الاسم
+      <input type="text" name="name_ar" required autocomplete="off"
+             value="{{ account.name_ar|default:'' }}" placeholder="العملاء">
+    </label>
+
+    <label>النوع الأساسي
+      <select name="root_type" required {% if posted %}disabled{% endif %}>
+        {% for key, label in root_types %}
+          <option value="{{ key }}" {% if account.root_type == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% if posted %}<input type="hidden" name="root_type" value="{{ account.root_type }}">{% endif %}
+    </label>
+    <label>نوع الحساب
+      <select name="account_type">
+        {% for key, label in account_types %}
+          <option value="{{ key }}" {% if account.account_type == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>الحساب الأب
+      <select name="parent_id">
+        <option value="">— حساب رئيسي —</option>
+        {% for group in groups %}
+          <option value="{{ group.id }}" {% if account.parent_id == group.id %}selected{% endif %}>
+            {{ group.code }} — {{ group.name_ar }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>العملة (اختياري)
+      <input type="text" name="currency_code" maxlength="3" dir="ltr"
+             value="{{ account.currency_code|default:'' }}" placeholder="EGP">
+    </label>
+  </div>
+
+  <div class="acct-checks">
+    <label><input type="checkbox" name="is_group" {% if account.is_group %}checked{% endif %} {% if posted %}disabled{% endif %}>
+      مجموعة (بتتجمع فيها حسابات، مينفعش يترحّل عليها)</label>
+    {% if posted %}<input type="hidden" name="is_group" value="on">{% endif %}
+    <label><input type="checkbox" name="is_frozen" {% if account.is_frozen %}checked{% endif %}>
+      مقفول (مينفعش يترحّل عليه قيود جديدة)</label>
+  </div>
+
+  {% if posted %}<p class="muted">الحساب عليه حركة في الدفتر، فالنوع الأساسي و«مجموعة» مقفولين — عشان الأرصدة ما تتلخبطش.</p>{% endif %}
+
+  <div class="acct-acts">
+    <button class="btn primary" type="submit">حفظ</button>
+    <a class="btn" href="{% url 'accounts_tree' %}">إلغاء</a>
+  </div>
+</form>
+
+{% if account %}
+  <form method="post" action="{% url 'account_archive' account.id %}" class="card" style="margin-top:12px">
+    {% csrf_token %}
+    <b>أرشفة الحساب</b>
+    <p class="muted">الأرشفة بتخفي الحساب من الشجرة، وبترفض لو عليه حركة أو حسابات فرعية. الأرصدة مش بتتمسح.</p>
+    <button class="btn danger" type="submit">أرشف الحساب</button>
+  </form>
+{% endif %}
+{% endblock %}

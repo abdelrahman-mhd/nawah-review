@@ -1,0 +1,70 @@
+{% extends "base_app.html" %}
+{% block title %}تذاكر الدعم — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>تذاكر الدعم</h1></div>
+<p class="muted">{{ company.name_ar }} · كل تذكرة ليها رقم ومسار حالات واضح: مفتوحة ← قيد المعالجة ← تم الحل ← مغلقة، وسجل كامل لكل تغيير.</p>
+
+<div class="acts filters">
+  <a class="btn small {% if not status %}primary{% else %}ghost{% endif %}" href="{% url 'ticket_list' %}">الكل</a>
+  {% for key, label in statuses %}
+    <a class="btn small {% if status == key %}primary{% else %}ghost{% endif %}" href="{% url 'ticket_list' %}?s={{ key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <header class="c-head"><h2>تذكرة جديدة</h2><span class="c-note">{{ open_count }} تذكرة مفتوحة أو قيد المعالجة</span></header>
+  <form method="post">
+    {% csrf_token %}
+    <div class="frow">
+      <label class="f grow">الموضوع <input type="text" name="subject" required placeholder="مثال: العميل مش قادر يطبع الفاتورة"></label>
+      <label class="f">العميل <input type="text" name="customer_name" placeholder="اسم العميل"></label>
+    </div>
+    <div class="frow">
+      <label class="f">القناة
+        <select name="channel">{% for key, label in channels %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label class="f">الأولوية
+        <select name="priority">{% for key, label in priorities %}<option value="{{ key }}" {% if key == 'normal' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label class="f grow">التفاصيل <input type="text" name="body" placeholder="إيه اللي حصل، وإيه اللي اتعمل"></label>
+      <button class="primary">فتح تذكرة</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <header class="c-head"><h2>السجل</h2><span class="c-note">{{ tickets|length }} تذكرة</span></header>
+  <div class="tw desk-only">
+    <table class="grid">
+      <thead><tr><th>الرقم</th><th>الموضوع</th><th>العميل</th><th>الأولوية</th><th>الحالة</th><th>آخر تحديث</th><th></th></tr></thead>
+      <tbody>
+      {% for t in tickets %}
+        <tr>
+          <td class="num">{{ t.ref }}</td>
+          <td><a href="{% url 'ticket_detail' t.id %}">{{ t.subject|truncatechars:44 }}</a></td>
+          <td>{{ t.customer_name|default:"—" }}</td>
+          <td><span class="badge p-{{ t.priority }}">{{ t.get_priority_display }}</span></td>
+          <td><span class="st {{ t.status }}">{{ t.get_status_display }}</span></td>
+          <td class="num">{{ t.updated_at|date:"Y-m-d H:i" }}</td>
+          <td class="acts"><a class="btn small" href="{% url 'ticket_detail' t.id %}">فتح</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="empty">لا تذاكر بعد.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="mob-cards">
+    {% for t in tickets %}
+      <div class="mcard">
+        <div class="r1"><b>{{ t.ref }}</b><span class="st {{ t.status }}">{{ t.get_status_display }}</span></div>
+        <div class="r2"><span>الموضوع</span><b>{{ t.subject|truncatechars:34 }}</b></div>
+        <div class="r2"><span>العميل</span><b>{{ t.customer_name|default:"—" }}</b></div>
+        <div class="r2"><span>الأولوية</span><b>{{ t.get_priority_display }}</b></div>
+        <div class="r2"><span>آخر تحديث</span><b>{{ t.updated_at|date:"Y-m-d H:i" }}</b></div>
+        <div class="acts"><a class="btn small" href="{% url 'ticket_detail' t.id %}">فتح التذكرة</a></div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

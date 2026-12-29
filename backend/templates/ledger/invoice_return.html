@@ -1,0 +1,103 @@
+{% extends "base_app.html" %}{% load nawah_extras l10n %}
+{% block title %}مرتجع {{ invoice.doc_number }} — {{ company.name_ar }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>مرتجع / إشعار دائن</h1>
+    <p>على {{ invoice.get_kind_display }} {{ invoice.doc_number|default:"—" }} · {{ invoice.customer_name }} · المتبقي للرد {{ returnable|money }} {{ company.currency_code }}</p>
+  </div>
+  <div class="acts">
+    <a class="btn" href="{% url 'invoice_detail' invoice.id %}">رجوع للمستند</a>
+  </div>
+</div>
+
+<form method="post" class="inv-form" id="retForm" novalidate>
+  {% csrf_token %}
+  <section class="card">
+    <header class="c-head"><h2>بنود الأصل</h2><span class="c-note">حدّد الكميات المرتجعة — الافتراضي صفر</span></header>
+    <table class="lines" id="retTable">
+      <thead>
+        <tr><th class="w-desc">البيان</th><th class="w-qty">الكمية المفوترة</th><th class="w-qty">المرتجع</th>
+            <th class="w-price">سعر الوحدة</th><th class="w-amt">قيمة المرتجع</th></tr>
+      </thead>
+      <tbody>
+        {% for row in line_rows %}
+        <tr class="ln" data-price="{{ row.line.unit_price|unlocalize }}" data-qty="{{ row.available|unlocalize }}">
+          <td>{{ row.line.description }}{% if row.line.returned_qty %}<span class="muted"> · مرتجع سابقًا {{ row.line.returned_qty|money }}</span>{% endif %}</td>
+          <td class="num">{{ row.line.quantity|money }}</td>
+          <td><input type="text" inputmode="decimal" class="rqty" name="qty_{{ row.line.id }}" placeholder="0" value="0" dir="ltr"></td>
+          <td class="num">{{ row.line.unit_price|money }}</td>
+          <td class="amt num rline">0.00</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <header class="c-head"><h2>بيانات المرتجع</h2></header>
+    <div class="frow">
+      <label class="f">تاريخ المرتجع
+        <input type="text" name="posting_date_text" id="retDate" value="{{ today|date:'d/m/Y' }}" autocomplete="off" dir="ltr">
+      </label>
+      <label class="f grow">السبب (إلزامي)
+        <select name="reason" required>
+          <option value="">— اختر السبب —</option>
+          {% for key, label in reasons %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="f">مبلغ المرتجع (مع الضريبة)
+        <input type="text" name="amount" id="retAmount" inputmode="decimal" value="" dir="ltr">
+      </label>
+    </div>
+    <p class="c-note">المبلغ يُحسب من الكميات تلقائيًا، وتقدر تعدّله يدويًا. لا يتجاوز المتبقي {{ returnable|money }} {{ company.currency_code }}.</p>
+  </section>
+
+  <section class="card sum-card">
+    <div class="sums">
+      <div class="srow"><span>إجمالي المرتجع من البنود</span><b class="num" id="sumLines">0.00</b></div>
+      <div class="srow"><span>المبلغ الذي سيُرحّل</span><b class="num" id="sumFinal">{{ returnable|money }}</b></div>
+      <div class="srow total"><span>حالة المستند بعد التنفيذ</span><b id="sumStatus">—</b></div>
+    </div>
+    <div class="sum-act">
+      <span class="muted">يُنشأ قيد عكسي أو إشعار دائن في نفس اليوم — الأصل يبقى في السجل.</span>
+      <button type="submit" class="btn primary" id="retSave">تنفيذ المرتجع</button>
+    </div>
+  </section>
+</form>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var rate = {{ invoice.tax_rate|unlocalize }};
+  var limit = {{ returnable|unlocalize }};
+  var amount = document.getElementById('retAmount');
+  function money(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+  function recalc() {
+    var sum = 0;
+    document.querySelectorAll('#retTable tr.ln').forEach(function (row) {
+      var price = parseFloat(row.dataset.price || '0');
+      var invoiced = parseFloat(row.dataset.qty || '0');
+      var input = row.querySelector('.rqty');
+      var qty = parseFloat(String(input.value || '0').replace(/,/g, '')) || 0;
+      if (qty > invoiced) { qty = invoiced; input.value = invoiced; }
+      if (qty < 0) { qty = 0; input.value = 0; }
+      var value = qty * price;
+      row.querySelector('.rline').textContent = money(value);
+      sum += value;
+    });
+    var gross = sum * (1 + rate);
+    document.getElementById('sumLines').textContent = money(gross);
+    if (sum > 0) amount.value = money(gross);
+    var final = parseFloat(String(amount.value || '0').replace(/,/g, '')) || 0;
+    document.getElementById('sumFinal').textContent = money(final);
+    document.getElementById('sumStatus').textContent =
+      final >= limit - 0.005 ? 'مرتجع بالكامل' : 'مرتجع جزئي';
+  }
+  document.querySelectorAll('.rqty').forEach(function (i) { i.addEventListener('input', recalc); });
+  amount.addEventListener('input', recalc);
+  amount.value = money(limit);
+  recalc();
+})();
+</script>
+{% endblock %}

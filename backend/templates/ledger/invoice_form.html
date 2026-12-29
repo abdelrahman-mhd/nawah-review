@@ -1,0 +1,242 @@
+{% extends "base_app.html" %}
+{% block title %}{% if invoice %}تعديل مسودة فاتورة{% else %}فاتورة بيع جديدة{% endif %} — بوصلة{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if invoice %}تعديل مسودة {{ invoice.doc_number|default:invoice.pk }}{% else %}فاتورة بيع جديدة{% endif %}</h1>
+    <p>مسودة — لا تدخل الدفتر ولا تُرحَّل ضريبتها قبل الاعتماد</p>
+  </div>
+  <div class="acts">
+    <a class="btn ghost" href="{% url 'invoice_list' %}">إلغاء</a>
+  </div>
+</div>
+
+<form method="post" class="inv-form" id="invForm" novalidate>
+  {% csrf_token %}
+
+  <section class="card">
+    <div class="frow">
+      <label class="f">تاريخ الفاتورة (يوم/شهر/سنة)
+        <input type="text" name="posting_date_text" inputmode="numeric" class="date-eg"
+               placeholder="28/12/2026" value="{% if invoice %}{{ invoice.posting_date|date:'d/m/Y' }}{% else %}{{ today|date:'d/m/Y' }}{% endif %}" data-iso-target="invoice_date_iso" required>
+        <input type="hidden" name="posting_date" id="invoice_date_iso" value="{% if invoice %}{{ invoice.posting_date|date:'Y-m-d' }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}">
+      </label>
+      <label class="f">النوع
+        <select name="kind" id="kindSel">
+          <option value="sales" {% if invoice.kind == 'sales' %}selected{% endif %}>فاتورة بيع</option>
+          <option value="purchase" {% if invoice.kind == 'purchase' %}selected{% endif %}>فاتورة شراء</option>
+        </select>
+      </label>
+      <label class="f">العميل / المورد
+        <select name="party" id="partySel">
+          <option value="">— نص حر —</option>
+          {% for p in parties %}
+            <option value="{{ p.id }}" data-kind="{{ p.kind }}" {% if invoice.party_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="f grow">الاسم على الفاتورة
+        <input type="text" name="customer_name" id="custName" placeholder="اسم العميل أو المورد" value="{{ invoice.customer_name|default:'' }}">
+      </label>
+      <label class="f">المخزن الافتراضي
+        <select name="warehouse" id="whSel">
+          <option value="">— بلا مخزن —</option>
+          {% for w in warehouses %}
+            <option value="{{ w.id }}" {% if default_warehouse and default_warehouse.id == w.id %}selected{% endif %}>{{ w.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="f">قالب الضريبة
+        <select name="tax_template">
+          <option value="">— الافتراضي —</option>
+          {% for t in tax_templates %}
+            <option value="{{ t.id }}" {% if invoice.tax_template_id == t.id %}selected{% endif %}>{{ t.name }} ({{ t.rate|floatformat:"-4" }}٪)</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="f">مركز التكلفة
+        <select name="cost_center">
+          {% for c in cost_centers %}
+            <option value="{{ c.id }}"{% if company.default_cost_center_id == c.id %} selected{% endif %}>{% if c.parent %}{{ c.parent.name }} › {% endif %}{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="c-head">
+      <h2>البنود</h2>
+      <span class="c-note">الكمية × سعر الوحدة = قيمة البند</span>
+      <button type="button" class="btn ghost c-link" id="addLine">+ بند</button>
+    </header>
+
+    <table class="lines" id="linesTable">
+      <thead>
+        <tr><th class="w-item">الصنف</th><th class="w-desc">البيان</th><th class="w-wh">المخزن</th><th class="w-qty">الكمية</th><th class="w-price">سعر الوحدة</th><th class="w-amt">القيمة</th><th class="w-x"></th></tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        <tr class="ln">
+          <td>
+            <select name="item[]" class="item">
+              <option value="">— بلا صنف —</option>
+              {% for it in items %}
+                <option value="{{ it.id }}" data-name="{{ it.name }}" data-stock="{% if it.is_stock_item %}1{% else %}0{% endif %}" data-rate="{{ it.valuation_rate|floatformat:'-4' }}" {% if row.item_id == it.id %}selected{% endif %}>{{ it.code }} — {{ it.name }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input type="text" name="description[]" placeholder="وصف البند" value="{{ row.description }}"></td>
+          <td>
+            <select name="warehouse[]" class="wh">
+              <option value="">—</option>
+              {% for w in warehouses %}
+                <option value="{{ w.id }}" {% if row.warehouse_id == w.id or not row.warehouse_id and default_warehouse and default_warehouse.id == w.id %}selected{% endif %}>{{ w.name }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input type="text" name="quantity[]" inputmode="decimal" placeholder="1" class="qty" dir="ltr" value="{{ row.quantity|floatformat:'-2' }}"></td>
+          <td><input type="text" name="unit_price[]" inputmode="decimal" placeholder="0.00" class="price" dir="ltr" value="{{ row.unit_price|floatformat:'-2' }}"></td>
+          <td class="amt num">0.00</td>
+          <td><button type="button" class="x" title="حذف البند">×</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card sum-card">
+    <div class="sums">
+      <div class="srow"><span>الإجمالي قبل الضريبة</span><b class="num" id="sumNet">0.00</b></div>
+      <div class="srow"><span>ض.ق.م <i class="muted">١٤٪</i></span><b class="num" id="sumVat">0.00</b></div>
+      <div class="srow total"><span>الإجمالي</span><b class="num" id="sumGross">0.00</b></div>
+    </div>
+    <div class="sum-act">
+      <span class="muted">الضريبة تُحسب على الخادم عند الحفظ بنفس السعر القياسي.</span>
+      <button type="submit" class="btn primary">حفظ كمسودة</button>
+    </div>
+  </section>
+</form>
+
+<template id="rowTpl">
+  <tr class="ln">
+    <td>
+      <select name="item[]" class="item">
+        <option value="">— بلا صنف —</option>
+        {% for it in items %}
+          <option value="{{ it.id }}" data-name="{{ it.name }}" data-stock="{% if it.is_stock_item %}1{% else %}0{% endif %}" data-rate="{{ it.valuation_rate|floatformat:'-4' }}">{{ it.code }} — {{ it.name }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td><input type="text" name="description[]" placeholder="وصف البند"></td>
+    <td>
+      <select name="warehouse[]" class="wh">
+        <option value="">—</option>
+        {% for w in warehouses %}
+          <option value="{{ w.id }}" {% if default_warehouse and default_warehouse.id == w.id %}selected{% endif %}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td><input type="text" name="quantity[]" inputmode="decimal" placeholder="1" class="qty"></td>
+    <td><input type="text" name="unit_price[]" inputmode="decimal" placeholder="0.00" class="price"></td>
+    <td class="amt num">0.00</td>
+    <td><button type="button" class="x" title="حذف البند">×</button></td>
+  </tr>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var VAT = 0.14; /* السعر القياسي في apps/tax/services.py */
+  var body = document.querySelector('#linesTable tbody');
+  var tpl = document.getElementById('rowTpl');
+
+  function num(el) {
+    var v = (el.value || '').replace(/,/g, '').trim();
+    var n = parseFloat(v);
+    return isNaN(n) ? 0 : n;
+  }
+  function fmt(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+  function recalc() {
+    var net = 0;
+    body.querySelectorAll('tr.ln').forEach(function (tr) {
+      var amt = num(tr.querySelector('.qty')) * num(tr.querySelector('.price'));
+      tr.querySelector('.amt').textContent = fmt(amt);
+      net += amt;
+    });
+    var vat = net * VAT;
+    document.getElementById('sumNet').textContent = fmt(net);
+    document.getElementById('sumVat').textContent = fmt(vat);
+    document.getElementById('sumGross').textContent = fmt(net + vat);
+  }
+
+  function fillFromItem(sel) {
+    var opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+    var tr = sel.closest('tr');
+    var desc = tr.querySelector('input[name="description[]"]');
+    if (desc && !desc.value.trim()) desc.value = opt.getAttribute('data-name') || '';
+    var price = tr.querySelector('.price');
+    if (price && !price.value.trim()) {
+      var rate = parseFloat(opt.getAttribute('data-rate') || '0');
+      if (rate) price.value = rate.toFixed(2);
+    }
+    var wh = tr.querySelector('.wh');
+    var head = document.getElementById('whSel');
+    if (wh && !wh.value && head && head.value) wh.value = head.value;
+  }
+
+  body.addEventListener('change', function (e) {
+    if (e.target.classList.contains('item')) { fillFromItem(e.target); recalc(); }
+  });
+
+  document.getElementById('whSel').addEventListener('change', function () {
+    var v = this.value;
+    body.querySelectorAll('tr.ln .wh').forEach(function (sel) { sel.value = v; });
+  });
+
+  document.getElementById('partySel').addEventListener('change', function () {
+    var name = this.options[this.selectedIndex].getAttribute('data-name');
+    var typed = document.getElementById('custName');
+    var opt = this.options[this.selectedIndex];
+    if (this.value && opt && !typed.value.trim()) typed.value = opt.textContent.trim();
+  });
+
+  body.addEventListener('input', recalc);
+  body.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('x')) return;
+    if (body.querySelectorAll('tr.ln').length === 1) {
+      var tr = body.querySelector('tr.ln');
+      tr.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    } else {
+      e.target.closest('tr').remove();
+    }
+    recalc();
+  });
+  document.getElementById('addLine').addEventListener('click', function () {
+    var node = tpl.content.firstElementChild.cloneNode(true);
+    body.appendChild(node);
+    node.querySelector('input').focus();
+    recalc();
+  });
+
+  document.getElementById('invForm').addEventListener('submit', function (e) {
+    var cust = document.getElementById('custName');
+    var party = document.getElementById('partySel');
+    if (!cust.value.trim() && !party.value) {
+      e.preventDefault(); cust.focus(); cust.setAttribute('aria-invalid', 'true');
+      alert('اختر العميل/المورد أو اكتب اسمه.');
+      return;
+    }
+    var has = false;
+    body.querySelectorAll('tr.ln').forEach(function (tr) {
+      if (num(tr.querySelector('.qty')) && num(tr.querySelector('.price'))) has = true;
+    });
+    if (!has) { e.preventDefault(); alert('أضف بندًا واحدًا على الأقل بكمية وسعر.'); }
+  });
+  recalc();
+})();
+</script>
+{% endblock %}

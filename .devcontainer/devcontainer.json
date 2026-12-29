@@ -1,0 +1,41 @@
+{
+  "name": "بوصلة — التطبيق",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "4gb",
+    "storage": "16gb"
+  },
+  "containerEnv": {
+    "DJANGO_SETTINGS_MODULE": "config.settings.demo",
+    "DB_HOST": "127.0.0.1",
+    "DB_PORT": "5433",
+    "DB_NAME": "nawah",
+    "DB_USER": "nawah",
+    "DB_PASSWORD": ""
+  },
+  "forwardPorts": [
+    8000
+  ],
+  "portsAttributes": {
+    "8000": {
+      "label": "بوصلة — افتح هنا",
+      "onAutoForward": "openPreview",
+      "visibility": "public"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python"
+      ]
+    }
+  }
+}

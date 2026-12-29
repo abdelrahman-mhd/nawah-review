@@ -1,0 +1,161 @@
+{% load static %}<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}بوصلة{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/bosla.css' %}">
+  <link rel="stylesheet" href="{% static 'css/bosla-app.css' %}">
+</head>
+<body class="bosla-app">
+<div class="shell" id="shell">
+
+  <aside class="side" id="side">
+    <a class="side-brand" href="{% url 'dashboard' %}">
+      <span class="mark">{% include "core/_mark.html" with size=22 color="#ffffff" %}</span>
+      <span class="txt"><b>بوصلة</b><i>محاسبة المنشآت</i></span>
+    </a>
+
+    <nav class="nav">
+      {% for sec in app_nav_sections %}
+        <div class="nav-sec">{{ sec.name }}</div>
+        {% for group in sec.groups %}
+          {% if group.name and not group.flat %}<div class="nav-sub">{{ group.name }}</div>{% endif %}
+          {% for item in group.items %}
+            <a class="ni {% if request.resolver_match.url_name in item.match %}on{% endif %}" href="{{ item.href }}">
+              <svg viewBox="0 0 20 20">{{ item.icon|safe }}</svg><span>{{ item.label }}</span></a>
+          {% endfor %}
+        {% endfor %}
+      {% endfor %}
+    </nav>
+
+    <div class="side-foot">
+      <div class="client">
+        <span class="cl-logo">{{ company.name_ar|slice:":1" }}</span>
+        <span class="cl-txt"><b>{{ company.name_ar|truncatechars:18 }}</b><i>{{ company.currency_code }} · خطة المنشأة</i></span>
+      </div>
+      <button class="collapse" id="collapse" type="button" aria-label="طي الشريط">
+        <svg viewBox="0 0 20 20"><path d="M12 5l-5 5 5 5"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <button class="burger" id="burger" type="button" aria-label="القائمة"><svg viewBox="0 0 20 20"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+
+      <div class="co" id="co">
+        <button class="co-btn" id="coBtn" type="button">
+          <span class="co-name">{{ company.name_ar|truncatechars:26 }}</span>
+          <svg viewBox="0 0 20 20"><path d="M6 8l4 4 4-4"/></svg>
+        </button>
+        <div class="menu" id="coMenu" hidden>
+          {% for c in companies %}
+            <form method="post" action="{% url 'company_switch' c.id %}">{% csrf_token %}
+              <button type="submit" class="mi {% if c.id == company.id %}on{% endif %}">{{ c.name_ar }}</button>
+            </form>
+          {% endfor %}
+          <a class="mi" href="{% url 'company_create' %}">+ منشأة جديدة</a>
+        </div>
+      </div>
+
+      {% if request.resolver_match.url_name == 'dashboard' %}
+      <div class="period" role="group" aria-label="الفترة">
+        <a class="pi {% if period == 'month' %}on{% endif %}" href="?p=month">شهر</a>
+        <a class="pi {% if period == 'quarter' %}on{% endif %}" href="?p=quarter">ربع</a>
+        <a class="pi {% if period == 'year' %}on{% endif %}" href="?p=year">سنة</a>
+      </div>
+      {% endif %}
+
+      <div class="top-end">
+        <a class="bell" href="{% url 'notification_list' %}" aria-label="التنبيهات">
+          <svg viewBox="0 0 20 20"><path d="M10 3a4 4 0 0 0-4 4v3l-1.6 2.6h11.2L14 10V7a4 4 0 0 0-4-4z"/><path d="M8.6 15.2a1.5 1.5 0 0 0 2.8 0"/></svg>
+          {% if unread_notifications %}<i class="badge">{{ unread_notifications }}</i>{% endif %}
+        </a>
+        <button class="me" id="meBtn" type="button">
+          <span class="av">{{ user.first_name|default:user.username|slice:":1" }}</span>
+          <span class="nm">{{ user.first_name|default:user.username|truncatechars:14 }}</span>
+        </button>
+        <div class="menu me-menu" id="meMenu" hidden>
+          <button class="mi" id="themeToggle" type="button">الوضع الداكن</button>
+          <a class="mi" href="{% url 'mfa_setup' %}">الأمان</a>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="mi" type="submit">خروج</button></form>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      {% if node_trail and request.resolver_match.url_name != 'app_home' and request.resolver_match.url_name != 'app_launcher' %}
+        <div class="crumb">
+          <a href="{% url 'app_launcher' %}">التطبيقات</a>
+          {% for step in node_trail %}<span>›</span>{% if forloop.last %}<b>{{ step.name }}</b>{% else %}<span>{{ step.name }}</span>{% endif %}{% endfor %}
+        </div>
+      {% endif %}
+      {% block print_head %}      <div class="print-head">
+        <div class="ph-brand">
+          <span class="ph-mark">{% include "core/_mark.html" with size=18 color="#0E1526" %}</span>
+          <span><b>{{ company.name_ar|default:"بوصلة" }}</b><i>بوصلة — محاسبة المنشآت · {{ company.currency_code }}</i></span>
+        </div>
+        <div class="ph-title">{% block print_title %}{% endblock %}</div>
+        <div class="ph-date">{% now "d/m/Y H:i" %}</div>
+      </div>
+      {% endblock %}
+      {% if messages %}<div class="msgs">{% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}</div>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <div class="scrim" id="scrim" hidden></div>
+</div>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var shell = document.getElementById('shell');
+  var side = document.getElementById('side');
+  var scrim = document.getElementById('scrim');
+  function closeAll() {
+    ['coMenu', 'meMenu'].forEach(function (id) { var m = document.getElementById(id); if (m) m.hidden = true; });
+  }
+  function toggle(id, btn) {
+    var m = document.getElementById(id);
+    var was = m.hidden;
+    closeAll();
+    m.hidden = !was;
+    if (!m.hidden) { m.style.setProperty('--o', 1); }
+  }
+  document.getElementById('coBtn').addEventListener('click', function (e) { e.stopPropagation(); toggle('coMenu'); });
+  document.getElementById('meBtn').addEventListener('click', function (e) { e.stopPropagation(); toggle('meMenu'); });
+  document.addEventListener('click', closeAll);
+  document.getElementById('collapse').addEventListener('click', function () {
+    shell.classList.toggle('tight');
+    this.setAttribute('aria-pressed', shell.classList.contains('tight'));
+  });
+  document.getElementById('burger').addEventListener('click', function () {
+    shell.classList.add('open'); scrim.hidden = false;
+  });
+  scrim.addEventListener('click', function () { shell.classList.remove('open'); scrim.hidden = true; });
+  document.querySelectorAll('table.grid, table.tbl').forEach(function (t) {
+    if (t.parentNode && t.parentNode.classList.contains('tw')) return;
+    var d = document.createElement('div'); d.className = 'tw';
+    t.parentNode.insertBefore(d, t); d.appendChild(t);
+  });
+  document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      if (!window.confirm(f.getAttribute('data-confirm'))) { e.preventDefault(); }
+    });
+  });
+  var root = document.documentElement;
+  var saved = null;
+  try { saved = localStorage.getItem('bosla-theme'); } catch (e) {}
+  if (saved) root.setAttribute('data-theme', saved);
+  document.getElementById('themeToggle').addEventListener('click', function () {
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('bosla-theme', next); } catch (e) {}
+  });
+})();
+</script>
+<script src="{% static 'js/date-eg.js' %}"></script>
+<script src="{% static 'js/print.js' %}"></script>
+<script src="{% static 'js/table-tools.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

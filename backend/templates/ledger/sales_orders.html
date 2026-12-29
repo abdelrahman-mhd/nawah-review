@@ -1,0 +1,70 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}طلبات العملاء — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>طلبات العملاء</h1></div>
+<p class="muted">الطلب وعد بالتوريد قبل الفاتورة: يُسجَّل ببنوده وكمياته، ثم يُحوَّل لفاتورة مسودة بنفس البنود — بلا تجاوز للكمية وبلا تحويل مرتين.</p>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="frow">
+    <label class="f grow">العميل
+      <input type="text" name="customer_name" placeholder="اسم العميل" required>
+    </label>
+    <label class="f">التاريخ (يوم/شهر/سنة)
+      <input type="text" name="order_date_text" inputmode="numeric" class="date-eg" placeholder="15/01/2026" value="{{ today|date:'d/m/Y' }}">
+    </label>
+    <label class="f">مركز التكلفة
+      <select name="cost_center">
+        {% for c in cost_centers %}<option value="{{ c.id }}">{% if c.parent %}{{ c.parent.name }} › {% endif %}{{ c.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <table class="grid">
+    <thead><tr><th>البند</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th></tr></thead>
+    <tbody>
+    {% for i in "12345" %}
+      <tr>
+        <td><input type="text" name="description[]" placeholder="وصف البند"></td>
+        <td class="num"><input type="text" name="quantity[]" inputmode="decimal" class="num" placeholder="0"></td>
+        <td class="num"><input type="text" name="unit_price[]" inputmode="decimal" class="num" placeholder="0.00"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="row-between" style="margin-top:10px">
+    <span class="muted small">السطور الفارغة تُتجاهل. أول ٥ بنود في النموذج، وباقي البنود تُضاف من صفحة الطلب.</span>
+    <button class="primary">حفظ الطلب</button>
+  </div>
+</form>
+
+<h2>الطلبات</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الرقم</th><th>التاريخ</th><th>العميل</th><th class="num">المجموع</th><th>الحالة</th><th>الفاتورة</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr>
+      <td><a href="{% url 'sales_order_detail' o.id %}">{{ o.doc_number|default:o.id }}</a></td>
+      <td class="num">{{ o.order_date|date:"d/m/Y" }}</td>
+      <td>{{ o.customer_name }}</td>
+      <td class="num">{{ o.total|money }}</td>
+      <td><span class="badge {% if o.status == 'converted' %}paid{% elif o.status == 'confirmed' %}posted{% endif %}">{{ o.get_status_display }}</span></td>
+      <td>{% if o.invoice %}<a href="{% url 'invoice_detail' o.invoice.id %}">{{ o.invoice.doc_number|default:o.invoice.id }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="empty">لا طلبات بعد — أنشئ أول طلب من الأعلى.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for o in orders %}
+    <div class="mcard">
+      <div class="r1"><a href="{% url 'sales_order_detail' o.id %}">{{ o.doc_number|default:o.id }}</a>
+        <span class="badge {% if o.status == 'converted' %}paid{% elif o.status == 'confirmed' %}posted{% endif %}">{{ o.get_status_display }}</span></div>
+      <div class="r2"><span>{{ o.customer_name }}</span><span class="num">{{ o.total|money }}</span></div>
+      <div class="r2"><span>{{ o.order_date|date:"d/m/Y" }}</span><span>{% if o.invoice %}فاتورة {{ o.invoice.doc_number|default:o.invoice.id }}{% else %}بلا فاتورة{% endif %}</span></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا طلبات بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}الفترات المحاسبية — {{ company.name_ar }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>الفترات المالية</h1>
+    <p>{% if current %}الفترة الحالية: {{ current.name }} ({{ current.start_date|date:"d/m/Y" }} — {{ current.end_date|date:"d/m/Y" }}){% else %}<b>لا فترة تغطي تاريخ اليوم</b> — الترحيل هيتوقف لحد ما تنشئ سنة مالية جديدة{% endif %}</p>
+  </div>
+  <div class="acts">
+    <form method="post" action="{% url 'fiscal_year_create' %}"
+          data-confirm="هيتم إنشاء سنة مالية {{ next_start_year }} بفتراتها الشهرية. متابعة؟">
+      {% csrf_token %}
+      <button class="btn primary" type="submit">+ إنشاء سنة {{ next_start_year }}</button>
+    </form>
+  </div>
+</div>
+{% include "core/_ops_tabs.html" with tab="periods" %}
+
+{% if latest_year and days_left is not None and days_left < 120 %}
+<section class="card warn-card">
+  <div class="warn-line">
+    <b>تنبيه:</b> السنة المالية «{{ latest_year.name }}» بتنتهي {{ latest_year.end_date|date:"d/m/Y" }}
+    (باقي {{ days_left }} يوم). لو مش عايز الترحيل يتوقف، أنشئ السنة القادمة من الزر فوق.
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <header class="c-head"><h2>السنوات المالية</h2><span class="c-note">كل سنة بفتراتها الشهرية — السنة المالية بتبدأ شهر {{ company.fiscal_year_start_month }}</span></header>
+  {% if year_rows %}
+  <div class="tw">
+  <table class="tbl">
+    <thead><tr><th>السنة</th><th>من</th><th>إلى</th><th>الفترات</th><th class="num">صافي النتيجة</th><th>الحالة</th><th>الإجراء</th></tr></thead>
+    <tbody>
+    {% for row in year_rows %}
+      <tr>
+        <td>{{ row.year.name }}</td>
+        <td class="num">{{ row.year.start_date|date:"d/m/Y" }}</td>
+        <td class="num">{{ row.year.end_date|date:"d/m/Y" }}</td>
+        <td class="num">{{ row.periods|length }}</td>
+        <td class="num" dir="ltr">{{ row.preview.net|money }}</td>
+        <td>
+          {% if row.preview.already_closed %}<span class="st cancelled">مقفولة</span>
+          {% elif row.year.end_date < today %}<span class="st draft">جاهزة للإقفال</span>
+          {% else %}<span class="st paid">مفتوحة</span>{% endif %}
+        </td>
+        <td class="row-acts">
+          {% if row.preview.already_closed %}
+            <span class="muted">—</span>
+          {% elif row.year.end_date < today %}
+            <form method="post" action="{% url 'fiscal_year_close' row.year.pk %}" class="inline"
+                  data-confirm="الإقفال السنوي هيعمل قيد إقفال على {{ row.year.end_date|date:'d/m/Y' }} ({{ row.preview.accounts }} حساب، صافي {{ row.preview.net|money }}) وبعدها فترات السنة بتتقفل نهائيًا. متابعة؟">
+              {% csrf_token %}
+              <button class="btn small primary" type="submit">إقفال السنة</button>
+            </form>
+          {% else %}
+            <span class="muted">لسه مفتوحة</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty">مفيش سنوات مالية بعد — اضغط «إنشاء سنة» فوق.</div>
+  {% endif %}
+</section>
+
+<section class="card">
+  {% if periods %}
+  <div class="tw">
+<table class="tbl">
+    <thead><tr><th>الفترة</th><th>من</th><th>إلى</th><th>الحالة</th><th>الإجراء</th></tr></thead>
+    <tbody>
+      {% for p in periods %}
+      <tr>
+        <td>{{ p.name }}{% if current and p.id == current.id %} <span class="pill up">الحالية</span>{% endif %}</td>
+        <td class="num">{{ p.start_date|date:"d/m/Y" }}</td>
+        <td class="num">{{ p.end_date|date:"d/m/Y" }}</td>
+        <td><span class="st {% if p.status == 'open' %}paid{% elif p.status == 'soft_closed' %}draft{% else %}cancelled{% endif %}">{{ p.get_status_display }}</span></td>
+        <td>
+          {% if p.status == 'open' %}
+          <form method="post" action="{% url 'period_close' p.id %}"
+                data-confirm="قفل الفترة {{ p.name }} يمنع الترحيل فيها بعد اليوم — يحتاج صلاحية لإعادة الفتح.">
+            {% csrf_token %}<button class="btn small" type="submit">قفل ناعم</button>
+          </form>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+  {% else %}
+  <div class="empty">لا فترات محاسبية بعد.</div>
+  {% endif %}
+</section>
+{% endblock %}

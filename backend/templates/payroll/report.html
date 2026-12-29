@@ -1,0 +1,39 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}تقرير الرواتب — بوصلة{% endblock %}
+{% block content %}
+<h1>تقرير الرواتب</h1>
+<form method="get" class="card filters">
+  <label>من <input type="text" name="from_text" inputmode="numeric" class="date-eg" placeholder="01/01/2026"
+      value="{{ date_from }}" data-iso-target="pr_from"></label>
+  <input type="hidden" name="from" id="pr_from" value="{{ report.date_from|date:'Y-m-d' }}">
+  <label>إلى <input type="text" name="to_text" inputmode="numeric" class="date-eg" placeholder="31/12/2026"
+      value="{{ date_to }}" data-iso-target="pr_to"></label>
+  <input type="hidden" name="to" id="pr_to" value="{{ report.date_to|date:'Y-m-d' }}">
+  <button class="primary">تحديث</button>
+</form>
+
+<div class="stats">
+  <div class="stat"><span class="num">{{ report.totals.gross_total|money }}</span><span>إجمالي الرواتب</span></div>
+  <div class="stat"><span class="num">{{ report.totals.tax_total|money }}</span><span>الضريبة</span></div>
+  <div class="stat"><span class="num">{{ report.totals.net_total|money }}</span><span>الصافي</span></div>
+</div>
+
+<table class="grid">
+  <thead><tr><th>المسير</th><th>الفترة</th><th class="num">إجمالي</th><th class="num">تأمينات</th><th class="num">حصة الشركة</th><th class="num">ضريبة</th><th class="num">صافي</th></tr></thead>
+  <tbody>
+  {% for run in report.rows %}
+    <tr>
+      <td>{{ run.name }}</td>
+      <td>{{ run.period_end|date:"m/Y" }}</td>
+      <td class="num">{{ run.gross_total|money }}</td>
+      <td class="num">{{ run.insurance_total|money }}</td>
+      <td class="num">{{ run.employer_insurance_total|money }}</td>
+      <td class="num">{{ run.tax_total|money }}</td>
+      <td class="num">{{ run.net_total|money }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="empty">لا مسيرات مرحّلة في هذه الفترة.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

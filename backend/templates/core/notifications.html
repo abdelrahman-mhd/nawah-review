@@ -1,0 +1,37 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}التنبيهات — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>التنبيهات</h1>
+  {% if unread %}
+  <form method="post">{% csrf_token %}<button class="btn">تحديد الكل كمقروء</button></form>
+  {% endif %}</div>
+<p class="muted">{% if unread %}عندك {{ unread }} تنبيه غير مقروء.{% else %}لا تنبيهات غير مقروءة.{% endif %}</p>
+
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>التنبيه</th><th>النوع</th><th>التاريخ</th><th></th></tr></thead>
+  <tbody>
+  {% for n in notifications %}
+    <tr>
+      <td><b>{{ n.title }}</b>{% if n.body %}<div class="muted small">{{ n.body }}</div>{% endif %}</td>
+      <td><span class="badge">{{ n.get_kind_display }}</span></td>
+      <td class="num">{{ n.created_at|date:"d/m/Y H:i" }}</td>
+      <td>{% if n.url %}<a href="{{ n.url }}">فتح المستند</a>{% else %}<span class="muted small">—</span>{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4" class="empty">لا تنبيهات بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for n in notifications %}
+    <div class="mcard">
+      <div class="r1"><b>{{ n.title }}</b><span class="badge">{{ n.get_kind_display }}</span></div>
+      {% if n.body %}<div class="r2"><span>{{ n.body }}</span></div>{% endif %}
+      <div class="r2"><span>{{ n.created_at|date:"d/m/Y H:i" }}</span>
+        {% if n.url %}<a href="{{ n.url }}">فتح المستند</a>{% endif %}</div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا تنبيهات بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

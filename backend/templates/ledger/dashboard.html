@@ -1,0 +1,15 @@
+{% extends "base_app.html" %}
+{% block title %}لوحة {{ company.name_ar }} — بوصلة{% endblock %}
+{% block content %}
+<h1>{{ company.name_ar }}</h1>
+<p class="muted">العملة {{ company.currency_code }} · شجرة الحسابات {{ accounts_count }} حساب</p>
+<div class="stats">
+  <div class="stat"><span class="num">{{ journal_count }}</span><span>قيود يومية</span></div>
+  <div class="stat"><span class="num">{{ posting_count }}</span><span>ترحيلات</span></div>
+  <div class="stat"><span class="num">{{ entry_count }}</span><span>سطور دفتر</span></div>
+</div>
+<div class="actions">
+  <a class="button primary" href="{% url 'journal_create' %}">قيد يومية جديد</a>
+  <a class="button" href="{% url 'trial_balance' %}">ميزان المراجعة</a>
+</div>
+{% endblock %}

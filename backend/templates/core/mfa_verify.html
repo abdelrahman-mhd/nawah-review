@@ -1,0 +1,14 @@
+{% extends "base_app.html" %}
+{% block title %}كود التحقق — بوصلة{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>كود التحقق</h1>
+  <p class="muted">أدخل الكود من تطبيق المصادقة لحساب {{ username }}، أو كود استعادة.</p>
+  {% if messages %}{% for message in messages %}<p class="msg {{ message.tags }}">{{ message }}</p>{% endfor %}{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label>الكود <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" required autofocus></label>
+    <button class="primary">تأكيد</button>
+  </form>
+</div>
+{% endblock %}

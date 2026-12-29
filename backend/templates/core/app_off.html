@@ -1,0 +1,17 @@
+{% extends "base_app.html" %}
+{% block title %}{{ app.name }} موقوف — بوصلة{% endblock %}
+{% block content %}
+<div class="card app-off">
+  <header class="c-head"><h2>تطبيق «{{ app.name }}» موقوف</h2></header>
+  <p>
+    الشاشة اللي بتحاول تفتحها تبع تطبيق <b>{{ app.name }}</b>{% if parent_app %} جوّه تطبيق <b>{{ parent_app.name }}</b>{% endif %}،
+    والتطبيق ده مش مفعّل في {{ company.name_ar|default:"الشركة" }}.
+  </p>
+  <p class="muted">إيقاف التطبيق بيخفي شاشاته وقوائمه، ومش بيمسح أي بيانات. البيانات موجودة زي ما هي، وبتظهر تاني أول ما يتفعّل.</p>
+  <div class="acts">
+    <a class="btn primary" href="{% url 'app_launcher' %}">التطبيقات</a>
+    {% if parent_app %}<a class="btn ghost" href="{% url 'app_home' parent_app.key %}">{{ parent_app.name }}</a>{% endif %}
+    <a class="btn ghost" href="{% url 'dashboard' %}">لوحة الأرقام</a>
+  </div>
+</div>
+{% endblock %}

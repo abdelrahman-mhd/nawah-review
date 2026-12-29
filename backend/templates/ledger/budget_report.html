@@ -1,0 +1,90 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}مقارنة الموازنة — بوصلة{% endblock %}
+{% block print_title %}مقارنة الموازنة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>مقارنة الموازنة</h1>
+  <a class="btn no-print" href="{% url 'variance_report' %}{% if period %}?period={{ period.id }}{% endif %}">تقرير الانحراف</a>
+</div>
+<p class="muted">{{ company.name_ar }} · {% if period %}{{ period.name }} ({{ period.start_date|date:"d/m/Y" }} — {{ period.end_date|date:"d/m/Y" }}){% else %}لا فترات محاسبية بعد{% endif %}{% if cost_center %} · مركز التكلفة: {{ cost_center.name }}{% endif %}</p>
+<form method="get" class="card filters">
+  <label>الفترة
+    <select name="period">
+      {% for p in periods %}<option value="{{ p.id }}"{% if period and period.id == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% include "ledger/_cc_filter.html" %}
+  <button class="primary">تحديث</button>
+</form>
+
+{% if report.variance.over_count %}
+<div class="alert-danger">
+  <b>{{ report.variance.over_count }} بنود مصروف تجاوزت الموازنة</b>
+  <span>إجمالي التجاوز <b class="num">{{ report.variance.over_total|money }}</b>{% if report.variance.over_pct is not None %} من موازنة {{ report.variance.over_budget_total|money }} ({{ report.variance.over_pct|money }}٪){% endif %}{% if report.variance.sharp_count %} · منها {{ report.variance.sharp_count }} تجاوز حاد{% endif %} — <a href="{% url 'variance_report' %}{% if period %}?period={{ period.id }}{% endif %}">التفاصيل</a></span>
+</div>
+{% endif %}
+
+<div class="stats">
+  <div class="stat"><span>موازنة المصروف</span><b class="num">{{ report.expense_budget|money }}</b></div>
+  <div class="stat"><span>فعلي المصروف</span><b class="num">{{ report.expense_actual|money }}</b></div>
+  <div class="stat"><span>الفرق</span><b class="num {% if report.expense_gap.gap_over %}neg{% endif %}">{{ report.expense_gap.gap_label }} {{ report.expense_gap.gap_amount|money }}</b></div>
+  <div class="stat"><span>النسبة</span><b class="num">{% if report.expense_pct is not None %}{{ report.expense_pct|money }}٪{% else %}—{% endif %}</b></div>
+</div>
+
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الكود</th><th>البند</th><th class="num">الموازنة</th><th class="num">الفعلي</th><th class="num">الفرق</th><th class="num">النسبة</th></tr></thead>
+  <tbody>
+  {% for group in report.groups %}
+  <tr class="is-group"><td colspan="2"><b>{{ group.label }}</b></td>
+      <td class="num">{{ group.budget|money }}</td>
+      <td class="num">{{ group.actual|money }}</td>
+      <td class="num {% if group.gap_over %}neg{% endif %}">{{ group.gap_label }} {{ group.gap_amount|money }}</td>
+      <td class="num {% if group.variance < 0 %}neg{% endif %}">{% if group.pct is not None %}{{ group.pct|money }}٪{% else %}—{% endif %}</td></tr>
+  {% for row in group.rows %}
+    <tr{% if row.over_budget %} class="over-row"{% endif %}>
+      <td>{{ row.code }}</td>
+      <td>{{ row.name }}{% if row.unbudgeted %} <span class="badge warn">بلا موازنة</span>{% elif row.over_budget %} <span class="badge {% if row.overrun_pct and row.overrun_pct >= 25 %}sharp{% else %}over{% endif %}">تجاوز</span>{% endif %}</td>
+      <td class="num">{% if row.budget %}{{ row.budget|money }}{% else %}—{% endif %}</td>
+      <td class="num">{{ row.actual|money }}</td>
+      <td class="num {% if row.gap_over %}neg{% endif %}">{% if row.unbudgeted %}—{% else %}{{ row.gap_label }} {{ row.gap_amount|money }}{% endif %}</td>
+      <td class="num {% if row.over_budget %}neg{% endif %}">{% if row.variance_pct is not None %}{{ row.variance_pct|money }}٪{% else %}—{% endif %}</td>
+    </tr>
+  {% endfor %}
+  {% empty %}
+    <tr><td colspan="6" class="empty">لا موازنات ولا حركة في هذه الفترة. ابدأ بإضافة بند موازنة.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<div class="mob-cards">
+  {% for group in report.groups %}
+    <div class="mcard is-group">
+      <div class="r1"><b>{{ group.label }}</b>
+        <span class="num">{% if group.pct is not None %}{{ group.pct|money }}٪{% else %}—{% endif %}</span></div>
+      <div class="r2">
+        <span>موازنة <b class="num">{{ group.budget|money }}</b></span>
+        <span>فعلي <b class="num">{{ group.actual|money }}</b></span>
+        <span>الفرق <b class="num {% if group.gap_over %}neg{% endif %}">{{ group.gap_label }} {{ group.gap_amount|money }}</b></span>
+      </div>
+    </div>
+    {% for row in group.rows %}
+      <div class="mcard">
+        <div class="r1">
+          <span>{{ row.name }}{% if row.unbudgeted %} <span class="badge warn">بلا موازنة</span>{% endif %}</span>
+          <span class="num muted">{{ row.code }}</span>
+        </div>
+        <div class="r2">
+          <span>موازنة <b class="num">{% if row.budget %}{{ row.budget|money }}{% else %}—{% endif %}</b></span>
+          <span>فعلي <b class="num">{{ row.actual|money }}</b></span>
+        </div>
+        <div class="r2">
+          <span>الفرق <b class="num {% if row.gap_over %}neg{% endif %}">{% if row.unbudgeted %}—{% else %}{{ row.gap_label }} {{ row.gap_amount|money }}{% endif %}</b></span>
+          <span>نسبة <b class="num {% if row.over_budget %}neg{% endif %}">{% if row.variance_pct is not None %}{{ row.variance_pct|money }}٪{% else %}—{% endif %}</b></span>
+        </div>
+      </div>
+    {% endfor %}
+  {% empty %}
+    <div class="mcard"><div class="r1">لا موازنات ولا حركة في هذه الفترة. ابدأ بإضافة بند موازنة.</div></div>
+  {% endfor %}
+</div>
+<p class="muted small">النسبة = الفعلي ÷ الموازنة. الفرق مكتوب بكلمته: «تجاوز» يعني زيادة الفعلي على الموازنة، و«وفر» يعني الباقي منها. الحسابات التي لها حركة بلا موازنة تظهر بعلامة «بلا موازنة».</p>
+{% endblock %}

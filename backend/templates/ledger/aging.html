@@ -1,0 +1,25 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}أعمار الديون — بوصلة{% endblock %}
+{% block print_title %}أعمار الديون{% endblock %}
+{% block content %}
+<div class="row-between"><h1>أعمار الديون</h1>
+  <a class="btn no-print" href="{% url 'export_aging' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">تصدير CSV</a>
+</div>
+<p class="muted">حتى {{ report.as_of|date:"d/m/Y" }} · إجمالي المستحق {{ report.total|money }} {{ company.currency_code }}</p>
+<table class="grid">
+  <thead>
+    <tr><th>الطرف</th>{% for label in report.labels %}<th class="num">{{ label }} يوم</th>{% endfor %}<th class="num">الإجمالي</th></tr>
+  </thead>
+  <tbody>
+  {% for row in report.rows %}
+    <tr>
+      <td><a href="{% url 'party_statement' row.party %}">{{ row.party }}</a></td>
+      {% for label in report.labels %}<td class="num">{{ row.buckets|get_item:label|money }}</td>{% endfor %}
+      <td class="num">{{ row.total|money }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="empty">لا مديونية مفتوحة.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

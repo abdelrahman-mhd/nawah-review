@@ -1,0 +1,52 @@
+{% extends "base_app.html" %}
+{% block title %}صلاحيات المستندات — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>صلاحيات المستندات</h1></div>
+<p class="muted">{{ company.name_ar }} · كل دور بيبدأ من صلاحياته الافتراضية، وأي تغيير هنا يُخزَّن كفرق فقط ويُطبَّق في الخدمات نفسها لا في الشاشات. المالك دايمًا كامل الصلاحيات ولا يمكن تقييده.</p>
+
+<form method="post">
+  {% csrf_token %}
+  {% for r in matrix %}<input type="hidden" name="roles" value="{{ r.role }}">{% endfor %}
+  <div class="card">
+    <header class="c-head">
+      <h2>جدول الأدوار والصلاحيات</h2>
+      <span class="c-note">{% if override_count %}{{ override_count }} فرق محفوظ عن الافتراضي{% else %}كل الأدوار على الافتراضي{% endif %}</span>
+    </header>
+    <div class="tw desk-only">
+      <table class="grid perms">
+        <thead>
+          <tr><th>الصلاحية</th>{% for r in matrix %}<th class="rot">{{ r.label }}</th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>المالك</b></td>
+            <td colspan="{{ matrix|length }}" class="muted">كامل الصلاحيات — لا يمكن تقييده</td>
+          </tr>
+          {% for p in permission_titles %}
+          <tr>
+            <td><b>{{ p.1 }}</b><span class="muted code">{{ p.0 }}</span></td>
+            {% for r in matrix %}
+              {% for cell in r.perms %}{% if cell.key == p.0 %}
+                <td class="c"><input type="checkbox" name="{{ r.role }}:{{ p.0 }}" {% if cell.on %}checked{% endif %}></td>
+              {% endif %}{% endfor %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="mob-cards">
+      {% for r in matrix %}
+        <div class="mcard">
+          <div class="r1"><b>{{ r.label }}</b></div>
+          {% for cell in r.perms %}
+            <label class="perm-row"><span>{{ cell.title }}</span>
+              <input type="checkbox" name="{{ r.role }}:{{ cell.key }}" {% if cell.on %}checked{% endif %}></label>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="acts"><button class="primary">حفظ الصلاحيات</button></div>
+  </div>
+</form>
+{% endblock %}

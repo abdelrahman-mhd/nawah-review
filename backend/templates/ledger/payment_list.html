@@ -1,0 +1,108 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}السندات — بوصلة
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>سندات القبض والدفع</h1>
+    <p>سند قبض يحصّل من عميل، وسند دفع يسدّد لمورد — كلاهما يُرحَّل على الدفتر مباشرة</p>
+  </div>
+</div>
+
+<form method="post" action="{% url 'payment_create' %}" class="card pay-form" id="payForm">
+  {% csrf_token %}
+  <div class="seg" role="group" aria-label="نوع السند">
+    <label><input type="radio" name="kind" value="receipt" checked><span>سند قبض</span></label>
+    <label><input type="radio" name="kind" value="payment"><span>سند دفع</span></label>
+  </div>
+
+  <div class="frow">
+    <label class="f">التاريخ (يوم/شهر/سنة)
+      <input type="text" name="posting_date_text" inputmode="numeric" class="date-eg"
+             placeholder="28/12/2026" value="{{ today|date:'d/m/Y' }}" data-iso-target="payment_date_iso" required>
+      <input type="hidden" name="posting_date" id="payment_date_iso" value="">
+    </label>
+    <label class="f grow">الاسم (عميل / مورد)
+      <input type="text" name="party_name" placeholder="اسم الطرف">
+    </label>
+    <label class="f">المبلغ
+      <input type="text" name="amount" inputmode="decimal" placeholder="0.00" class="amt-in num" required>
+    </label>
+  </div>
+
+  <div class="frow">
+    <label class="f grow">تسوية فاتورة (اختياري)
+      <select name="invoice_id">
+        <option value="">— بدون ربط —</option>
+        {% for inv in open_invoices %}
+        <option value="{{ inv.id }}">{{ inv.get_kind_display }} {{ inv.doc_number|default:inv.id }} — {{ inv.customer_name }} — {{ inv.grand_total|money }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="f">طريقة الدفع
+      <select name="method">
+        <option value="">— الحساب الافتراضي —</option>
+        {% for m in methods %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn primary" type="submit">ترحيل السند</button>
+  </div>
+</form>
+
+<form method="get" class="frow card" style="padding:12px 14px;margin-bottom:12px">
+  <label class="f">بحث بالرقم أو اسم الطرف
+    <input type="text" name="q" value="{{ q }}" autocomplete="off">
+  </label>
+  <label class="f">من تاريخ
+    <input type="text" name="from_text" value="{{ from_text }}" dir="ltr" placeholder="يوم/شهر/سنة" autocomplete="off">
+  </label>
+  <label class="f">إلى تاريخ
+    <input type="text" name="to_text" value="{{ to_text }}" dir="ltr" placeholder="يوم/شهر/سنة" autocomplete="off">
+  </label>
+  <label class="f">النوع
+    <select name="kind">
+      <option value="">قبض ودفع</option>
+      {% for key, label in kind_choices %}
+        <option value="{{ key }}" {% if kind == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn primary" type="submit">تصفية</button>
+</form>
+<section class="card">
+  <header class="c-head">
+    <h2>آخر السندات</h2>
+    <span class="c-note">{{ payments|length }} سند</span>
+  </header>
+  {% if payments %}
+  <table class="grid">
+    <thead><tr><th>الرقم</th><th>النوع</th><th>التاريخ</th><th>الطرف</th><th>طريقة الدفع</th><th class="num">المبلغ</th><th>الفاتورة</th><th>الحالة</th><th></th></tr></thead>
+    <tbody>
+    {% for p in payments %}
+      <tr>
+        <td class="num">{{ p.doc_number }}</td>
+        <td><span class="badge {% if p.kind == 'receipt' %}paid{% else %}posted{% endif %}">{{ p.get_kind_display }}</span></td>
+        <td class="num">{{ p.posting_date|date:"d/m/Y" }}</td>
+        <td>{{ p.party_name|default:"—" }}</td>
+        <td>{% if p.method %}{{ p.method.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="num">{{ p.amount|money }}</td>
+        <td>{% if p.invoice %}{{ p.invoice.doc_number }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if p.status == "posted" %}<span class="badge paid">مرحّل</span>{% else %}<span class="badge cancelled">ملغى</span>{% endif %}</td>
+        <td class="row-acts">
+          {% if p.status == "posted" %}
+          <form method="post" action="{% url 'payment_cancel' p.id %}" class="inline"
+                data-confirm="هيتعمل قيد عكسي للسند وتتفك تخصيصاته. السند بيفضل في السجل. متابعة؟">{% csrf_token %}
+            <button class="btn small danger">إلغاء</button>
+          </form>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">لا توجد سندات بعد.<a class="btn primary" href="{% url 'payment_create' %}">سند قبض جديد</a></div>
+  {% endif %}
+</section>
+{% include "partials/pager.html" %}
+{% endblock %}

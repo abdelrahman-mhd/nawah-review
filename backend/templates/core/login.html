@@ -1,0 +1,243 @@
+{% extends "core/auth_shell.html" %}
+{% block title %}الدخول — بوصلة{% endblock %}
+{% block head_extra %}
+  {% if user.is_authenticated %}<a class="back" href="{% url 'dashboard' %}">إلى النظام ←</a>{% endif %}
+{% endblock %}
+
+{% block card %}
+<div class="steps" aria-hidden="true">
+  <span class="dot on" id="dot1"></span><span class="lbl on" id="lbl1">بريدك</span>
+  <span class="sep">—</span>
+  <span class="dot" id="dot2"></span><span class="lbl" id="lbl2">كلمة المرور</span>
+</div>
+
+<h1 class="auth-title" id="authTitle">بريدك الإلكتروني</h1>
+<p class="auth-sub" id="authSub">ندخلك على منشأتك مباشرة — بلا كلمة مرور في هذه الخطوة.</p>
+
+{% if throttled %}
+  <div class="msg err">{{ message }}</div>
+{% elif form.errors %}
+  <div class="msg err">البريد أو كلمة المرور غير صحيحة. جرّب مرة أخرى.</div>
+{% endif %}
+<div class="msg err" id="clientError" hidden></div>
+<div class="msg ok" id="clientOk" hidden></div>
+
+<form method="post" action="{% url 'login' %}" id="loginForm" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="username" id="usernameField" value="{{ form.username.value|default:'' }}">
+  <input type="hidden" name="next" value="{{ next|default:'' }}">
+
+  {# ---------- الخطوة ١ ---------- #}
+  <div data-step="1" id="step1" {% if form.errors or throttled %}hidden{% endif %}>
+    <div class="field">
+      <label class="f" for="identifier">بريد العمل</label>
+      <input class="f num" type="email" dir="ltr" id="identifier" name="identifier" inputmode="email"
+             autocomplete="username" spellcheck="false" placeholder="name@company.com"
+             value="{{ form.username.value|default:'' }}" required>
+      <div class="hint" id="idHint">نستخدم بريدك لنتعرّف على حسابك ومنشأتك.</div>
+    </div>
+    <button type="button" class="btn primary" id="toStep2">متابعة</button>
+    <div class="or">أو</div>
+    <button type="button" class="btn ghost" id="sendCode">أرسل لي رمزًا على البريد بدل كلمة المرور</button>
+  </div>
+
+  {# ---------- الخطوة ٢ ---------- #}
+  <div data-step="2" id="step2" {% if not form.errors and not throttled %}hidden{% endif %}>
+    <div class="identity" id="identity">
+      <span class="av" id="idAv">؟</span>
+      <div class="who">
+        <b id="idName">—</b>
+        <span class="num" id="idEmail">{{ form.username.value|default:'' }}</span>
+        <div class="tenants" id="idTenants"></div>
+      </div>
+      <a href="#" class="change" id="changeId">تغيير</a>
+    </div>
+    <div class="field">
+      <label class="f" for="password">كلمة المرور</label>
+      <input class="f num" type="password" dir="ltr" id="password" name="password" autocomplete="current-password" required>
+    </div>
+    <button type="submit" class="btn primary" id="submitLogin">دخول</button>
+    <div class="rowlinks">
+      <a href="#" id="forgotLink">نسيت كلمة المرور؟</a>
+      <a href="#" id="useCode2">استخدم رمزًا على البريد</a>
+    </div>
+  </div>
+
+  {# ---------- خطوة الرمز ---------- #}
+  <div data-step="3" id="step3" hidden>
+    <div class="msg ok" id="codeMsg">أرسلنا رمزًا من ٦ أرقام إلى بريدك. صالح ٥ دقائق.</div>
+    <div class="code" id="codeInputs">
+      <input inputmode="numeric" maxlength="1" aria-label="الرقم ١">
+      <input inputmode="numeric" maxlength="1" aria-label="الرقم ٢">
+      <input inputmode="numeric" maxlength="1" aria-label="الرقم ٣">
+      <input inputmode="numeric" maxlength="1" aria-label="الرقم ٤">
+      <input inputmode="numeric" maxlength="1" aria-label="الرقم ٥">
+      <input inputmode="numeric" maxlength="1" aria-label="الرقم ٦">
+    </div>
+    <button type="button" class="btn primary" id="verifyCode">تحقق وادخل</button>
+    <div class="rowlinks">
+      <a href="#" id="backTo1">تغيير البريد</a>
+      <a href="#" id="resendCode">إعادة الإرسال</a>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="msg warn">الجافاسكربت متوقف في متصفحك. استخدم الحقول التالية مباشرة.</div>
+    <div class="field">
+      <label class="f" for="ns_user">البريد أو اسم المستخدم</label>
+      <input class="f" type="text" id="ns_user" name="username" value="">
+    </div>
+    <div class="field">
+      <label class="f" for="ns_pass">كلمة المرور</label>
+      <input class="f" type="password" id="ns_pass" name="password">
+    </div>
+    <button type="submit" class="btn primary">دخول</button>
+  </noscript>
+</form>
+
+<div class="card-foot" style="margin-top:16px">
+  <span>ليس لديك حساب؟</span>
+  <a href="{% url 'register' %}" style="font-weight:700">أنشئ منشأة</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var csrf = document.querySelector('#loginForm [name=csrfmiddlewaretoken]').value;
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('loginForm'), idEl = $('identifier'), pwEl = $('password');
+  var uname = $('usernameField'), err = $('clientError'), ok = $('clientOk');
+  var lookupDone = false;
+
+  function show(step) {
+    [1, 2, 3].forEach(function (n) {
+      var el = $('step' + n);
+      if (n === step) { el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+      else { el.hidden = true; }
+      var dot = $('dot' + n), lbl = $('lbl' + n);
+      if (dot) { dot.classList.toggle('on', n === step); }
+      if (lbl) { lbl.classList.toggle('on', n === step); }
+    });
+    if (step === 1) {
+      $('authTitle').textContent = 'بريدك الإلكتروني';
+      $('authSub').textContent = 'ندخلك على منشأتك مباشرة — بلا كلمة مرور في هذه الخطوة.';
+      idEl.focus();
+    } else if (step === 2) {
+      $('authTitle').textContent = 'أهلًا بعودتك';
+      $('authSub').textContent = 'أدخل كلمة المرور للمتابعة.';
+      pwEl.focus();
+    } else {
+      $('authTitle').textContent = 'رمز الدخول';
+      $('authSub').textContent = 'ستة أرقام وصلت إلى بريدك.';
+      var first = document.querySelector('#codeInputs input');
+      if (first) { first.focus(); }
+    }
+  }
+
+  function fail(msg) {
+    err.textContent = msg; err.hidden = false; ok.hidden = true;
+  }
+  function clearMsg() { err.hidden = true; ok.hidden = true; }
+
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      credentials: 'same-origin',
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
+  }
+
+  function identity(email, name, tenants) {
+    uname.value = email;
+    $('idEmail').textContent = email;
+    $('idName').textContent = name || 'حسابك';
+    $('idAv').textContent = (name || '؟').trim().charAt(0) || '؟';
+    $('idTenants').textContent = tenants && tenants.length
+      ? (tenants.length === 1 ? 'منشأتك: ' + tenants[0] : tenants.length + ' منشآت متاحة')
+      : '';
+  }
+
+  $('toStep2').addEventListener('click', function () {
+    clearMsg();
+    var v = (idEl.value || '').trim();
+    if (!v || v.indexOf('@') < 1) { fail('اكتب بريدًا صحيحًا، مثل name@company.com'); idEl.focus(); return; }
+    var btn = this; btn.disabled = true; btn.textContent = 'جارٍ التحقق…';
+    post('{% url "login_lookup" %}', { identifier: v }).then(function (res) {
+      btn.disabled = false; btn.textContent = 'متابعة';
+      if (!res.ok) { fail('تعذّر التحقق الآن. جرّب مرة أخرى.'); return; }
+      if (!res.data.found) {
+        fail('لا نعرف هذا البريد. تأكد من كتابته، أو أنشئ منشأة جديدة.');
+        return;
+      }
+      lookupDone = true;
+      identity(res.data.email || v, res.data.name, res.data.tenants);
+      show(2);
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = 'متابعة';
+      fail('لا يوجد اتصال بالخادم. تحقق من الشبكة.');
+    });
+  });
+
+  function sendCode() {
+    clearMsg();
+    var email = (lookupDone ? uname.value : (idEl.value || '')).trim();
+    if (!email || email.indexOf('@') < 1) { fail('اكتب بريدك أولًا.'); show(1); return; }
+    post('{% url "login_send_code" %}', { identifier: email }).then(function (res) {
+      if (!res.ok) { fail('تعذّر إرسال الرمز الآن. جرّب بعد قليل.'); return; }
+      identity(email, $('idName').textContent === '—' ? '' : $('idName').textContent, null);
+      show(3);
+      $('codeMsg').textContent = 'أرسلنا رمزًا من ٦ أرقام إلى ' + email + '. صالح ٥ دقائق.';
+    }).catch(function () { fail('لا يوجد اتصال بالخادم.'); });
+  }
+
+  $('sendCode').addEventListener('click', sendCode);
+  $('forgotLink').addEventListener('click', function (e) { e.preventDefault(); sendCode(); });
+  $('useCode2').addEventListener('click', function (e) { e.preventDefault(); sendCode(); });
+  $('resendCode').addEventListener('click', function (e) { e.preventDefault(); sendCode(); });
+  $('changeId').addEventListener('click', function (e) { e.preventDefault(); show(1); });
+  $('backTo1').addEventListener('click', function (e) { e.preventDefault(); show(1); });
+
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('#codeInputs input'));
+  boxes.forEach(function (b, i) {
+    b.addEventListener('input', function () {
+      b.value = b.value.replace(/\D/g, '').slice(0, 1);
+      if (b.value && i < boxes.length - 1) { boxes[i + 1].focus(); }
+      if (boxes.every(function (x) { return x.value; })) { $('verifyCode').focus(); }
+    });
+    b.addEventListener('keydown', function (e) {
+      if (e.key === 'Backspace' && !b.value && i > 0) { boxes[i - 1].focus(); }
+    });
+  });
+
+  $('verifyCode').addEventListener('click', function () {
+    clearMsg();
+    var code = boxes.map(function (b) { return b.value; }).join('');
+    if (code.length !== 6) { fail('أدخل الأرقام الستة كاملة.'); return; }
+    var btn = this; btn.disabled = true; btn.textContent = 'جارٍ التحقق…';
+    post('{% url "login_verify_code" %}', { identifier: uname.value || idEl.value, code: code })
+      .then(function (res) {
+        btn.disabled = false; btn.textContent = 'تحقق وادخل';
+        if (res.ok && res.data.redirect) { window.location.href = res.data.redirect; return; }
+        fail(res.data.error || 'الرمز غير صحيح أو منتهي. اطلب رمزًا جديدًا.');
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = 'تحقق وادخل';
+        fail('لا يوجد اتصال بالخادم.');
+      });
+  });
+
+  form.addEventListener('submit', function (e) {
+    if (!uname.value) { uname.value = (idEl.value || '').trim(); }
+    var btn = $('submitLogin');
+    if (btn) { btn.disabled = true; btn.textContent = 'جارٍ الدخول…'; }
+  });
+
+  if (idEl.value && ({{ form.errors|yesno:"true,false" }} || {{ throttled|yesno:"true,false" }})) {
+    uname.value = idEl.value;
+    $('idEmail').textContent = idEl.value;
+    show(2);
+  } else if (!idEl.value) { idEl.focus(); }
+})();
+</script>
+{% endblock %}

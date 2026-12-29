@@ -1,0 +1,33 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}الفريق — {{ company.name_ar }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>الفريق</h1>
+    <p>{{ memberships|length }} عضوية في {{ company.name_ar }}</p>
+  </div>
+</div>
+{% include "core/_ops_tabs.html" with tab="team" %}
+
+<section class="card">
+  {% if memberships %}
+  <div class="tw">
+<table class="tbl">
+    <thead><tr><th>المستخدم</th><th>الدور</th><th>الحالة</th></tr></thead>
+    <tbody>
+      {% for m in memberships %}
+      <tr>
+        <td>{{ m.user.get_full_name|default:m.user.username }}<span class="muted"> · {{ m.user.username }}</span></td>
+        <td>{{ m.get_role_display }}</td>
+        <td><span class="st {% if m.is_active %}paid{% else %}cancelled{% endif %}">{% if m.is_active %}نشط{% else %}موقوف{% endif %}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+  {% else %}
+  <div class="empty">لا عضويات بعد.</div>
+  {% endif %}
+  <p class="c-note">إضافة الأعضاء وتغيير الأدوار تحتاج شاشة إدارة مستخدمين بدعوات — ليست ضمن هذه المرحلة.</p>
+</section>
+{% endblock %}

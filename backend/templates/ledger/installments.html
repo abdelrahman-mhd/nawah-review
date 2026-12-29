@@ -1,0 +1,84 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}جدول السداد — بوصلة{% endblock %}
+{% block print_title %}جدول السداد{% endblock %}
+{% block content %}
+<div class="row-between"><h1>جدول السداد</h1></div>
+<p class="muted">{{ company.name_ar }} · المتأخر = قسط فات تاريخ استحقاقه وعليه باقٍ. المدفوع يُحسب من سندات القبض المسدَّدة على الفاتورة، لا يُدخل يدويًا.</p>
+
+<div class="stats">
+  <div class="stat"><span>أقساط متأخرة</span><b class="num">{{ report.count }}</b></div>
+  <div class="stat"><span>إجمالي المتأخر</span><b class="num {% if report.total %}neg{% endif %}">{{ report.total|money }}</b></div>
+  <div class="stat"><span>فواتير عليها متأخر</span><b class="num">{{ report.invoices }}</b></div>
+  <div class="stat"><span>اليوم</span><b class="num">{{ today|date:"d/m/Y" }}</b></div>
+</div>
+
+{% if report.count %}
+<div class="alert-danger"><b>{{ report.count }} أقساط متأخرة</b>
+  <span>بإجمالي <b class="num">{{ report.total|money }}</b> على {{ report.invoices }} فواتير.</span></div>
+{% else %}
+<div class="alert-ok">لا أقساط متأخرة.</div>
+{% endif %}
+
+<h2>الأقساط المتأخرة</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الفاتورة</th><th>العميل</th><th>القسط</th><th>الاستحقاق</th><th class="num">المبلغ</th><th class="num">الباقي</th><th class="num">التأخير</th></tr></thead>
+  <tbody>
+  {% for row in report.rows %}
+    <tr class="over-row">
+      <td><a href="{% url 'invoice_detail' row.invoice.id %}">{{ row.invoice.doc_number|default:row.invoice.id }}</a></td>
+      <td>{{ row.invoice.customer_name }}</td>
+      <td>{{ row.sequence }} من {{ row.invoice.installments.count }}</td>
+      <td>{{ row.due_date|date:"d/m/Y" }}</td>
+      <td class="num">{{ row.amount|money }}</td>
+      <td class="num neg">{{ row.outstanding|money }}</td>
+      <td class="num neg">{{ row.days_late }} يوم</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="empty">لا أقساط متأخرة.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for row in report.rows %}
+    <div class="mcard">
+      <div class="r1"><b>{{ row.invoice.customer_name }}</b><span class="badge sharp">متأخر {{ row.days_late }} يوم</span></div>
+      <div class="r2"><span>الفاتورة</span><b class="num muted">{{ row.invoice.doc_number|default:row.invoice.id }}</b></div>
+      <div class="r2"><span>القسط</span><b>{{ row.sequence }}</b></div>
+      <div class="r2"><span>الاستحقاق</span><b class="num">{{ row.due_date|date:"d/m/Y" }}</b></div>
+      <div class="r2"><span>المبلغ</span><b class="num">{{ row.amount|money }}</b></div>
+      <div class="r2"><span>الباقي</span><b class="num neg">{{ row.outstanding|money }}</b></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا أقساط متأخرة.</div></div>
+  {% endfor %}
+</div>
+
+<h2>أقساط قادمة</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الفاتورة</th><th>العميل</th><th>القسط</th><th>الاستحقاق</th><th class="num">المبلغ</th></tr></thead>
+  <tbody>
+  {% for row in upcoming %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' row.invoice.id %}">{{ row.invoice.doc_number|default:row.invoice.id }}</a></td>
+      <td>{{ row.invoice.customer_name }}</td>
+      <td>{{ row.sequence }}</td>
+      <td>{{ row.due_date|date:"d/m/Y" }}</td>
+      <td class="num">{{ row.amount|money }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">لا أقساط قادمة — جدول فاتورة من صفحتها.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for row in upcoming %}
+    <div class="mcard">
+      <div class="r1"><b>{{ row.invoice.customer_name }}</b><span class="badge draft">قائم</span></div>
+      <div class="r2"><span>الاستحقاق</span><b class="num">{{ row.due_date|date:"d/m/Y" }}</b></div>
+      <div class="r2"><span>المبلغ</span><b class="num">{{ row.amount|money }}</b></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا أقساط قادمة.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

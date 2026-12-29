@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+.env.*
+!.env.example
+*.sqlite3
+/backend/staticfiles/
+/media/
+htmlcov/
+.coverage
+.pytest_cache/
+.idea/
+.vscode/
+.DS_Store
+*.log

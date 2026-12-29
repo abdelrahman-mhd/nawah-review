@@ -1,0 +1,106 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}فواتير البيع — بوصلة
+{% endblock %}
+{% block content %}
+<div class="row-between">
+  <h1>فواتير البيع</h1>
+  <a class="button primary" href="{% url 'invoice_create' %}">فاتورة جديدة</a>
+</div>
+<form method="get" class="frow card" style="padding:12px 14px;margin-bottom:12px">
+  <label class="f">بحث بالرقم أو اسم العميل
+    <input type="text" name="q" value="{{ q }}" autocomplete="off">
+  </label>
+  <label class="f">من تاريخ
+    <input type="text" name="from_text" value="{{ from_text }}" dir="ltr" placeholder="يوم/شهر/سنة" autocomplete="off">
+  </label>
+  <label class="f">إلى تاريخ
+    <input type="text" name="to_text" value="{{ to_text }}" dir="ltr" placeholder="يوم/شهر/سنة" autocomplete="off">
+  </label>
+  <label class="f">الحالة
+    <select name="status">
+      <option value="">كل الحالات</option>
+      {% for key, label in status_choices %}
+        <option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="f">النوع
+    <select name="kind">
+      <option value="">بيع وشراء</option>
+      {% for key, label in kind_choices %}
+        <option value="{{ key }}" {% if kind == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn primary" type="submit">تصفية</button>
+</form>
+{% if invoices %}
+<div class="mob-cards">
+  {% for inv in invoices %}
+  <div class="mcard" data-sort-num="{{ inv.doc_number }}" data-sort-date="{{ inv.posting_date|date:'Ymd' }}" data-sort-name="{{ inv.customer_name }}" data-sort-total="{{ inv.grand_total }}">
+    <div class="r1">
+      <a href="{% url 'invoice_detail' inv.id %}">{{ inv.doc_number|default:"—" }}</a>
+      <span class="badge {{ inv.status }}">{{ inv.get_status_display }}</span>
+    </div>
+    <div class="r2"><span>{{ inv.customer_name }}</span><span>{{ inv.posting_date|date:"d/m/Y" }}</span></div>
+    <div class="r2"><span>{{ inv.get_kind_display }}</span><b class="num">{{ inv.grand_total|money }}</b></div>
+    <div class="acts">
+      {% if inv.status == "draft" %}
+      <form method="post" action="{% url 'invoice_post' inv.id %}" class="acts-form">{% csrf_token %}
+        <button class="btn small primary">اعتماد وترحيل</button>
+      </form>
+      {% elif inv.status == "posted" or inv.status == "paid" or inv.status == "partially_returned" %}
+      <a class="btn small" href="{% url 'invoice_return' inv.id %}">مرتجع</a>
+      <a class="btn small" href="{% url 'invoice_detail' inv.id %}">تفصيل</a>
+      {% else %}
+      <a class="btn small" href="{% url 'invoice_detail' inv.id %}">تفصيل</a>
+      {% endif %}
+      <form method="post" action="{% url 'invoice_duplicate' inv.id %}" class="acts-form">{% csrf_token %}
+        <button class="btn small ghost">نسخة</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div class="tw desk-only">
+<table class="grid">
+  <thead><tr><th>الرقم</th><th>النوع</th><th>التاريخ</th><th>العميل / المورد</th><th class="num">الصافي</th><th class="num">ض.ق.م</th><th class="num">الإجمالي</th><th>الحالة</th><th>الإجراء</th></tr></thead>
+  <tbody>
+  {% for inv in invoices %}
+    <tr class="{% if inv.status == 'draft' %}is-draft{% endif %}">
+      <td><a href="{% url 'invoice_detail' inv.id %}">{{ inv.doc_number|default:"—" }}</a></td>
+      <td>{{ inv.get_kind_display }}</td>
+      <td>{{ inv.posting_date|date:"d/m/Y" }}</td>
+      <td>{{ inv.customer_name }}</td>
+      <td class="num">{{ inv.net_total|money }}</td>
+      <td class="num">{{ inv.vat_total|money }}</td>
+      <td class="num">{{ inv.grand_total|money }}</td>
+      <td><span class="badge {{ inv.status }}">{{ inv.get_status_display }}</span>{% if inv.status == "draft" %}<span class="muted"> — لم تُعتمد</span>{% endif %}</td>
+      <td class="row-acts">
+        {% if inv.status == "draft" %}
+        <a class="btn small ghost" href="{% url 'invoice_edit' inv.id %}">تعديل</a>
+        <form method="post" action="{% url 'invoice_delete' inv.id %}" class="inline"
+              data-confirm="هتتحذف المسودة نهائيًا. متابعة؟">{% csrf_token %}
+          <button class="btn small danger">حذف</button>
+        </form>
+        <form method="post" action="{% url 'invoice_post' inv.id %}" class="inline">{% csrf_token %}
+          <button class="btn small primary">اعتماد وترحيل</button>
+        </form>
+        {% elif inv.status == "posted" or inv.status == "paid" or inv.status == "partially_returned" %}
+        <a class="button small" href="{% url 'invoice_return' inv.id %}">مرتجع</a>
+        {% if inv.posting_id %}<span class="muted">ترحيل #{{ inv.posting_id }}</span>{% endif %}
+        {% else %}{% if inv.posting_id %}<span class="muted">ترحيل #{{ inv.posting_id }}</span>{% endif %}{% endif %}
+        <form method="post" action="{% url 'invoice_duplicate' inv.id %}" class="inline">{% csrf_token %}
+          <button class="btn small ghost">نسخة</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty">لا توجد فواتير بعد.<a class="btn primary" href="{% url 'invoice_create' %}">فاتورة جديدة</a></div>
+{% endif %}
+{% include "partials/pager.html" %}
+{% endblock %}

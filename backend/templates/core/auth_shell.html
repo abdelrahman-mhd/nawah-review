@@ -1,0 +1,90 @@
+{% load static %}<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}بوصلة{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/bosla.css' %}">
+</head>
+<script nonce="{{ request.csp_nonce }}">
+  (function () {
+    var root = document.documentElement, saved = null;
+    try { saved = localStorage.getItem('bosla-theme'); } catch (e) {}
+    if (saved) root.setAttribute('data-theme', saved);
+  })();
+</script>
+<body class="bosla-auth">
+<div class="auth-wrap">
+
+  {# ---------- عمود النموذج ---------- #}
+  <main class="auth-col">
+    <div class="auth-card">
+      <div class="card-head">
+        <span class="mark">{% include "core/_mark.html" with size=20 color="#ffffff" %}</span>
+        <div>
+          <div class="word">بوصلة</div>
+          <div class="tag">محاسبة المنشآت</div>
+        </div>
+        {% block head_extra %}{% endblock %}
+      </div>
+
+      {% block card %}{% endblock %}
+
+      <div class="card-foot">
+        <span>{% block foot_note %}بياناتك محفوظة داخل منشأتك{% endblock %}</span>
+        <span class="v num">v2.0</span>
+      </div>
+
+      <div class="site-foot">
+        <a href="#">الخصوصية</a><span>·</span>
+        <a href="#">الشروط</a><span>·</span>
+        <a href="#">مساعدة</a>
+      </div>
+    </div>
+  </main>
+  {# ---------- لوحة العلامة والتسويق ---------- #}
+  <aside class="auth-panel">
+    <div class="panel-brand">
+      <span class="mark">{% include "core/_mark.html" with size=24 color="#2b4fe8" %}</span>
+      <div>
+        <div class="word">بوصلة</div>
+        <div class="tag">محاسبة عربية للمنشآت</div>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <span class="panel-kicker">الاتجاه أولًا، ثم الأرقام</span>
+      <h2 class="panel-title">محاسبتك كلها<br>في مكان واحد</h2>
+      <p class="panel-sub">
+        من أول فاتورة إلى إقفال الشهر: أرقامك تُقرأ في نظرة، وكل رقم بجواره نسبته ومقامه.
+      </p>
+
+      <div class="features">
+        <div class="feature" style="--i:0">
+          <span class="ico">◫</span>
+          <div><b>فاتورة وضريبة جاهزة</b>
+            <span>بنود وخصومات وضريبة وتقريب، تُطبع وتُرسل للفاتورة الإلكترونية.</span></div>
+        </div>
+        <div class="feature" style="--i:1">
+          <span class="ico">≡</span>
+          <div><b>قيود تُراجع نفسها</b>
+            <span>كل ترحيل يمرّ بفحص توازن وفترة مفتوحة قبل أن يُكتب في الدفاتر.</span></div>
+        </div>
+        <div class="feature" style="--i:2">
+          <span class="ico">◔</span>
+          <div><b>تقارير في نظرة</b>
+            <span>أعمار الديون والتدفق النقدي والمبيعات — بنِسب بجوارها أرقامها.</span></div>
+        </div>
+      </div>
+
+      <div class="panel-foot">
+        <span>بوصلة · النسخة ٢</span><span class="dot"></span>
+        <span>بياناتك داخل منشأتك وحدها</span>
+      </div>
+    </div>
+  </aside>
+
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

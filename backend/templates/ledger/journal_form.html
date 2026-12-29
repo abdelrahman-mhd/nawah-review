@@ -1,0 +1,122 @@
+{% extends "base_app.html" %}
+{% block title %}{% if journal %}تعديل مسودة قيد{% else %}قيد يومية جديد{% endif %} — بوصلة{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if journal %}تعديل مسودة {{ journal.doc_number|default:"قيد" }}{% else %}قيد يومية جديد{% endif %}</h1>
+    <p>مسودة — لا تدخل الدفتر قبل الاعتماد من قائمة القيود</p>
+  </div>
+  <div class="acts"><a class="btn ghost" href="{% url 'journal_list' %}">إلغاء</a></div>
+</div>
+
+<form method="post" class="inv-form" id="jForm" novalidate>
+  {% csrf_token %}
+  <section class="card">
+    <div class="frow">
+      <label class="f">تاريخ الترحيل (يوم/شهر/سنة)
+        <input type="text" name="posting_date_text" inputmode="numeric" class="date-eg"
+               placeholder="28/12/2026" value="{% if journal %}{{ journal.posting_date|date:'d/m/Y' }}{% else %}{{ today|date:'d/m/Y' }}{% endif %}"
+               data-iso-target="posting_date_iso" required>
+        <input type="hidden" name="posting_date" id="posting_date_iso" value="{{ today|date:'Y-m-d' }}">
+      </label>
+      <label class="f grow">البيان
+        <input type="text" name="notes" placeholder="وصف مختصر للقيد" value="{{ journal.notes|default:'' }}">
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="c-head">
+      <h2>السطور</h2>
+      <span class="c-note">يجب أن يتساوى المدين والدائن</span>
+      <button type="button" class="btn ghost c-link" id="addRow">+ سطر</button>
+    </header>
+    <table class="lines jlines" id="jTable">
+      <thead><tr><th>الحساب</th><th class="w-d">مدين</th><th class="w-d">دائن</th><th class="w-note">وصف السطر</th><th class="w-x"></th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr class="ln">
+          <td>
+            <select name="account[]">
+              <option value="">— اختر حسابًا —</option>
+              {% for a in accounts %}<option value="{{ a.id }}" {% if row.account_id == a.id %}selected{% endif %}>{{ a.code }} — {{ a.name_ar }}</option>{% endfor %}
+            </select>
+          </td>
+          <td><input type="text" name="debit[]" inputmode="decimal" placeholder="0.00" class="debit" dir="ltr" value="{{ row.debit|floatformat:'-2' }}"></td>
+          <td><input type="text" name="credit[]" inputmode="decimal" placeholder="0.00" class="credit" dir="ltr" value="{{ row.credit|floatformat:'-2' }}"></td>
+          <td><input type="text" name="description[]" placeholder="" value="{{ row.description }}"></td>
+          <td><button type="button" class="x" title="حذف السطر">×</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card sum-card">
+    <div class="sums">
+      <div class="srow"><span>مجموع المدين</span><b class="num" id="sumD">0.00</b></div>
+      <div class="srow"><span>مجموع الدائن</span><b class="num" id="sumC">0.00</b></div>
+      <div class="srow total"><span>الفرق</span><b class="num" id="sumDiff">0.00</b></div>
+    </div>
+    <div class="sum-act">
+      <span class="muted" id="balanceNote">القيد غير متوازن بعد.</span>
+      <button type="submit" class="btn primary" id="saveBtn">حفظ كمسودة</button>
+    </div>
+  </section>
+</form>
+
+<template id="rowTpl">
+  <tr class="ln">
+    <td>
+      <select name="account[]">
+        <option value="">— اختر حسابًا —</option>
+        {% for a in accounts %}<option value="{{ a.id }}" {% if row.account_id == a.id %}selected{% endif %}>{{ a.code }} — {{ a.name_ar }}</option>{% endfor %}
+      </select>
+    </td>
+    <td><input type="text" name="debit[]" inputmode="decimal" placeholder="0.00" class="debit" dir="ltr" value="{{ row.debit|floatformat:'-2' }}"></td>
+    <td><input type="text" name="credit[]" inputmode="decimal" placeholder="0.00" class="credit" dir="ltr" value="{{ row.credit|floatformat:'-2' }}"></td>
+    <td><input type="text" name="description[]" placeholder="" value="{{ row.description }}"></td>
+    <td><button type="button" class="x" title="حذف السطر">×</button></td>
+  </tr>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var body = document.querySelector('#jTable tbody');
+  var tpl = document.getElementById('rowTpl');
+  function val(el) { var n = parseFloat((el.value || '').replace(/,/g, '')); return isNaN(n) ? 0 : n; }
+  function fmt(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function recalc() {
+    var d = 0, c = 0;
+    body.querySelectorAll('tr.ln').forEach(function (tr) { d += val(tr.querySelector('.debit')); c += val(tr.querySelector('.credit')); });
+    document.getElementById('sumD').textContent = fmt(d);
+    document.getElementById('sumC').textContent = fmt(c);
+    var diff = d - c;
+    var el = document.getElementById('sumDiff');
+    el.textContent = fmt(Math.abs(diff));
+    el.style.color = diff === 0 && d > 0 ? 'var(--b-ok)' : (diff === 0 ? 'var(--b-muted)' : 'var(--b-danger)');
+    var note = document.getElementById('balanceNote');
+    if (d === 0 && c === 0) { note.textContent = 'القيد غير متوازن بعد.'; note.style.color = ''; }
+    else if (Math.abs(diff) < 0.01) { note.textContent = 'القيد متوازن — جاهز للحفظ.'; note.style.color = 'var(--b-ok)'; }
+    else { note.textContent = 'فرق ' + fmt(Math.abs(diff)) + ' — لا يمكن الترحيل قبل التساوي.'; note.style.color = 'var(--b-danger)'; }
+    var saveBtn = document.getElementById('saveBtn');
+    if (saveBtn) { saveBtn.disabled = !(Math.abs(diff) < 0.01 && d > 0); }
+  }
+  body.addEventListener('input', recalc);
+  body.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('x')) return;
+    if (body.querySelectorAll('tr.ln').length === 1) {
+      body.querySelector('tr.ln').querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    } else { e.target.closest('tr').remove(); }
+    recalc();
+  });
+  document.getElementById('addRow').addEventListener('click', function () {
+    var node = tpl.content.firstElementChild.cloneNode(true);
+    body.appendChild(node); node.querySelector('select').focus(); recalc();
+  });
+  recalc();
+})();
+</script>
+{% endblock %}

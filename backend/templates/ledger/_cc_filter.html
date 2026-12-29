@@ -1,0 +1,10 @@
+<label>مركز التكلفة
+  <select name="cc">
+    <option value="">كل المراكز</option>
+    {% for c in cost_centers %}
+      <option value="{{ c.id }}"{% if cost_center and cost_center.id == c.id %} selected{% endif %}>
+        {% if c.parent %}{{ c.parent.name }} › {% endif %}{{ c.name }}{% if not c.is_active %} (موقوف){% endif %}
+      </option>
+    {% endfor %}
+  </select>
+</label>

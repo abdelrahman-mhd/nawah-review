@@ -1,0 +1,51 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}عرض {{ quote.doc_number|default:quote.id }} — بوصلة{% endblock %}
+{% block print_title %}عرض سعر{% endblock %}
+{% block content %}
+<div class="print-brand-wrap no-print-hide">{% include "ledger/_print_brand.html" %}</div>
+<div class="row-between"><h1>عرض سعر {{ quote.doc_number|default:quote.id }}</h1>
+  <span class="badge {% if quote.is_expired %}neg{% elif quote.status == 'converted' %}paid{% endif %}">{{ quote.display_status }}</span>
+</div>
+<p class="muted">{{ quote.customer_name }} · بتاريخ {{ quote.quote_date|date:"d/m/Y" }} · صالح حتى {{ quote.valid_until|date:"d/m/Y" }}{% if quote.order %} · الطلب: <a href="{% url 'sales_order_detail' quote.order.id %}">{{ quote.order.doc_number|default:quote.order.id }}</a>{% endif %}</p>
+
+<div class="stats">
+  <div class="stat"><span>المجموع</span><b class="num">{{ quote.total|money }}</b></div>
+  <div class="stat"><span>البنود</span><b class="num">{{ lines|length }}</b></div>
+  <div class="stat"><span>الصلاحية</span><b>{% if quote.is_expired %}منتهية{% else %}سارية{% endif %}</b></div>
+</div>
+
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>#</th><th>البند</th><th class="num">الكمية</th><th class="num">السعر</th><th class="num">المبلغ</th></tr></thead>
+  <tbody>
+  {% for line in lines %}
+    <tr>
+      <td class="num">{{ line.line_no }}</td>
+      <td>{{ line.description }}</td>
+      <td class="num">{{ line.quantity|floatformat:"-4" }}</td>
+      <td class="num">{{ line.unit_price|money }}</td>
+      <td class="num">{{ line.amount|money }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for line in lines %}
+    <div class="mcard">
+      <div class="r1"><b>{{ line.description }}</b><span class="num">{{ line.amount|money }}</span></div>
+      <div class="r2"><span>كمية {{ line.quantity|floatformat:"-4" }}</span><span>سعر {{ line.unit_price|money }}</span></div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="row-between" style="margin-top:14px">
+  <a class="btn" href="{% url 'quote_list' %}">كل العروض</a>
+  <div class="acts">
+    <button class="btn no-print" id="print-btn" type="button">طباعة / تصدير PDF</button>
+    {% if quote.status == 'draft' or quote.status == 'sent' %}{% if not quote.is_expired %}
+    <form method="post" action="{% url 'quote_convert' quote.id %}" class="inline">{% csrf_token %}
+      <button class="btn primary">تحويل لطلب</button>
+    </form>
+    {% endif %}{% endif %}
+  </div>
+</div>
+{% endblock %}

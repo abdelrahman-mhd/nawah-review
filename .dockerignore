@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.pyc
+backend/staticfiles
+docs/screenshots
+.env
+.env.*
+*.log

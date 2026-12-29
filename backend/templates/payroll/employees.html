@@ -1,0 +1,51 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}الموظفون — بوصلة{% endblock %}
+{% block content %}
+<h1>الموظفون</h1>
+<div class="stats">
+  <div class="stat"><span class="num">{{ employees|length }}</span><span>موظف</span></div>
+  <div class="stat"><span class="num">{{ gross_total|money }}</span><span>إجمالي الرواتب الشهرية</span></div>
+</div>
+
+<table class="grid">
+  <thead><tr><th>الكود</th><th>الاسم</th><th>الوظيفة</th><th class="num">الأساسي</th><th class="num">الإجمالي</th><th>تأمينات</th><th>الحالة</th></tr></thead>
+  <tbody>
+  {% for employee in employees %}
+    <tr>
+      <td>{{ employee.code }}</td>
+      <td>{{ employee.full_name }}</td>
+      <td>{{ employee.job_title }}</td>
+      <td class="num">{{ employee.basic_salary|money }}</td>
+      <td class="num">{{ employee.gross_monthly|money }}</td>
+      <td>{% if employee.insured %}نعم{% else %}لا{% endif %}</td>
+      <td>{{ employee.get_status_display }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="empty">لا موظفين بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>موظف جديد</h2>
+<form method="post" class="card form">
+  {% csrf_token %}
+  <div class="row">
+    <label>الكود <input type="text" name="code" required></label>
+    <label>الاسم <input type="text" name="full_name" required></label>
+  </div>
+  <div class="row">
+    <label>الوظيفة <input type="text" name="job_title"></label>
+    <label>تاريخ التعيين <input type="text" name="hire_date" class="date-eg" inputmode="numeric" placeholder="01/01/2026"></label>
+  </div>
+  <div class="row">
+    <label>الراتب الأساسي <input type="text" name="basic_salary" value="0"></label>
+    <label>بدل سكن <input type="text" name="housing_allowance" value="0"></label>
+  </div>
+  <div class="row">
+    <label>بدل انتقال <input type="text" name="transport_allowance" value="0"></label>
+    <label>بدلات أخرى <input type="text" name="other_allowance" value="0"></label>
+  </div>
+  <label class="checkbox"><input type="checkbox" name="insured" checked> يخضع للتأمينات الاجتماعية</label>
+  <button class="primary">إضافة</button>
+</form>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}تصنيفات الأصناف — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>تصنيفات الأصناف</h1>
+  <a class="button" href="{% url 'stock_list' %}">المخزون</a></div>
+<p class="muted">تصنيف شجري: التصنيف الأب يشمل أبناءه عند التصفية. اختيار «مواد خام» في المخزون يعرض أصناف «مواد خام › ورق» أيضًا.</p>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="frow">
+    <label class="f grow">اسم التصنيف
+      <input type="text" name="name" placeholder="مواد خام" required>
+    </label>
+    <label class="f grow">تحت تصنيف (اختياري)
+      <select name="parent">
+        <option value="">— تصنيف رئيسي —</option>
+        {% for g, depth in groups %}<option value="{{ g.id }}">{{ depth|indent }}{{ g.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <button class="primary">إضافة تصنيف</button>
+</form>
+
+<h2>الشجرة</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>التصنيف</th><th class="num">أصناف مباشرة</th><th></th></tr></thead>
+  <tbody>
+  {% for g, depth in groups %}
+    <tr>
+      <td>{{ depth|indent }}{{ g.name }}</td>
+      <td class="num">{{ counts|get_item:g.id|default:"0" }}</td>
+      <td><a href="{% url 'stock_list' %}?group={{ g.id }}">عرض أصنافه</a></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="3" class="empty">لا تصنيفات بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for g, depth in groups %}
+    <div class="mcard">
+      <div class="r1"><a href="{% url 'stock_list' %}?group={{ g.id }}">{{ depth|indent }}{{ g.name }}</a>
+        <span class="badge">{{ counts|get_item:g.id|default:"0" }}</span></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا تصنيفات بعد.</div></div>
+  {% endfor %}
+</div>
+<p class="muted small">أصناف بلا تصنيف: {{ uncategorized }} — تُصفّى من اختيار «بدون تصنيف» في المخزون.</p>
+{% endblock %}

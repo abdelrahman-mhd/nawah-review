@@ -1,0 +1,53 @@
+{% extends "core/auth_shell.html" %}
+{% block title %}منشأتك — بوصلة{% endblock %}
+{% block head_extra %}
+  <span class="back">{{ user.get_username }}</span>
+{% endblock %}
+
+{% block card %}
+<div class="steps" aria-hidden="true">
+  <span class="dot"></span><span class="lbl">حسابك</span>
+  <span class="sep">—</span><span class="dot on"></span><span class="lbl on">منشأتك</span>
+  <span class="sep">—</span><span class="dot"></span><span class="lbl">أول فاتورة</span>
+</div>
+
+<h1 class="auth-title">منشأتك</h1>
+<p class="auth-sub">تُنشأ معها شجرة حسابات جاهزة، وسنة مالية، وفترات شهرية — بلا إعداد يدوي.</p>
+
+{% if messages %}
+  {% for m in messages %}<div class="msg {% if m.tags == 'error' %}err{% else %}ok{% endif %}">{{ m }}</div>{% endfor %}
+{% endif %}
+
+<form method="post" action="{% url 'company_create' %}" novalidate>
+  {% csrf_token %}
+  <div class="field">
+    <label class="f" for="name_ar">اسم المنشأة</label>
+    <input class="f" type="text" id="name_ar" name="name_ar" required
+           value="{{ request.POST.name_ar|default:'' }}" placeholder="مثال: مؤسسة النخيل للتجارة">
+  </div>
+
+  <div class="field">
+    <label class="f" for="currency_code">العملة</label>
+    <select class="f" id="currency_code" name="currency_code" required>
+      {% for code, label in currencies %}
+      <option value="{{ code }}" {% if code == 'EGP' %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <div class="hint">العملة تُثبَّت مع المنشأة، وكل ترحيل بعدها يكون بها. لا تتغيّر بعد أول ترحيل.</div>
+  </div>
+
+  <div class="field">
+    <label class="f" for="fiscal_year_start_month">شهر بداية السنة المالية</label>
+    <select class="f" id="fiscal_year_start_month" name="fiscal_year_start_month">
+      <option value="1" selected>يناير</option>
+      <option value="7">يوليو</option>
+    </select>
+  </div>
+
+  <button type="submit" class="btn primary">إنشاء المنشأة</button>
+</form>
+
+<div class="card-foot">
+  <span>ستُفتح لك الرئيسية مباشرة بعد الإنشاء.</span>
+</div>
+{% endblock %}

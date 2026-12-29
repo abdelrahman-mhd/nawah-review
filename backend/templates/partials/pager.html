@@ -1,0 +1,15 @@
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav class="pager no-print" aria-label="تصفح الصفحات">
+  {% if page_obj.has_previous %}
+    <a class="pg-btn" href="?{% if qs_no_page %}{{ qs_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="السابق" rel="prev">‹</a>
+  {% else %}
+    <span class="pg-btn is-off" aria-hidden="true">‹</span>
+  {% endif %}
+  <span class="pg-info" role="status">{{ page_obj.start_index }}–{{ page_obj.end_index }} من {{ page_obj.paginator.count }}</span>
+  {% if page_obj.has_next %}
+    <a class="pg-btn" href="?{% if qs_no_page %}{{ qs_no_page }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="التالي" rel="next">›</a>
+  {% else %}
+    <span class="pg-btn is-off" aria-hidden="true">›</span>
+  {% endif %}
+</nav>
+{% endif %}

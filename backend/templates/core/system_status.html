@@ -1,0 +1,53 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}حالة النظام — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>حالة النظام</h1><span class="muted">آخر فحص {{ status.checked_at|date:"Y-m-d H:i:s" }} · الإصدار {{ status.version }}</span></div>
+<p class="muted">{{ company.name_ar }} · قراءة فقط — الصفحة لا تغيّر أي شيء، بتقرأ القاعدة والهجرات وصندوق الصادر والتدقيق والفترات والملفات.</p>
+
+<div class="kpis">
+  <div class="kpi">
+    <span class="k-t">قاعدة البيانات</span>
+    <div class="k-v {% if not status.database.ok %}down{% endif %}">{% if status.database.ok %}متصلة{% else %}متعطلة{% endif %}</div>
+    <div class="k-d"><span class="k-n">{% if status.database.ok %}زمن الاستجابة {{ status.database.ms }} مللي{% else %}{{ status.database.error }}{% endif %}</span></div>
+  </div>
+  <div class="kpi">
+    <span class="k-t">هجرات معلّقة</span>
+    <div class="k-v">{{ status.pending_migrations|length }}</div>
+    <div class="k-d"><span class="k-n">{% if status.pending_migrations %}{{ status.pending_migrations|join:", " }}{% else %}القاعدة على آخر هجرة{% endif %}</span></div>
+  </div>
+  <div class="kpi">
+    <span class="k-t">صندوق الصادر</span>
+    <div class="k-v">{{ status.outbox.pending }}</div>
+    <div class="k-d"><span class="k-n">فاشل {{ status.outbox.failed }}{% if status.outbox.oldest_minutes is not None %} · أقدم عنصر {{ status.outbox.oldest_minutes }} دقيقة{% endif %}</span></div>
+  </div>
+  <div class="kpi">
+    <span class="k-t">سجل التدقيق (٢٤ ساعة)</span>
+    <div class="k-v">{{ status.audit.last_24h }}</div>
+    <div class="k-d"><span class="k-n">منها {{ status.audit.denied_24h }} محاولة مرفوضة</span></div>
+  </div>
+</div>
+
+<div class="grid2">
+  <section class="card">
+    <header class="c-head"><h2>الفترات المحاسبية</h2></header>
+    <div class="kv-row">
+      <div class="kv"><span>مفتوحة</span><b>{{ status.periods.open|default:0 }}</b></div>
+      <div class="kv"><span>مقفلة إقفالًا مرنًا</span><b>{{ status.periods.soft_closed|default:0 }}</b></div>
+      <div class="kv"><span>مقفلة</span><b>{{ status.periods.closed|default:0 }}</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="c-head"><h2>ملفات الوسائط</h2></header>
+    <div class="kv-row">
+      <div class="kv"><span>المسار</span><b dir="ltr">{{ status.media.path }}</b></div>
+      <div class="kv"><span>الملفات</span><b>{{ status.media.files }}</b></div>
+      <div class="kv"><span>الحجم</span><b>{{ status.media.mb }} MB</b></div>
+      <div class="kv"><span>موجود</span><b>{% if status.media.exists %}نعم{% else %}لا{% endif %}</b></div>
+    </div>
+    {% if status.outbox.last_error %}
+      <p class="msg error">آخر خطأ في صندوق الصادر: {{ status.outbox.last_error|truncatechars:160 }}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

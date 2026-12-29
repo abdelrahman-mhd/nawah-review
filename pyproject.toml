@@ -1,0 +1,24 @@
+[project]
+name = "nawah"
+version = "0.1.0"
+license = {text = "GPL-3.0-only"}
+description = "NAWAH — Arabic-first accounting and ERP engine"
+requires-python = ">=3.10"
+dependencies = [
+    "Django==5.0.6",
+    "psycopg2-binary>=2.9",
+    "cryptography>=42",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.5"]
+server = ["gunicorn>=22"]
+
+[tool.ruff]
+line-length = 100
+exclude = ["backend/vendor"]
+target-version = "py310"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]

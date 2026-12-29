@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% block title %}{{ app.name }} — بوصلة{% endblock %}
+{% block content %}
+<div class="crumb">
+  <a href="{% url 'app_launcher' %}">التطبيقات</a>
+  {% for step in trail %}<span>›</span><a href="{{ step.url }}">{{ step.name }}</a>{% endfor %}
+</div>
+
+<div class="row-between">
+  <h1>{{ app.name }}</h1>
+  <a class="btn ghost" href="{% url 'app_launcher' %}">كل التطبيقات</a>
+</div>
+<p class="muted">{{ app.home.intro }}</p>
+
+{% if actions %}
+  <div class="acts app-acts">
+    {% for action in actions %}
+      <a class="btn {% if action.kind == 'primary' %}primary{% else %}ghost{% endif %}" href="{{ action.url }}">{{ action.label }}</a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if siblings %}
+  <div class="sub-tabs">
+    {% for item in siblings %}
+      <a class="sub-tab {% if item.on %}on{% endif %}" href="{{ item.url }}">
+        <svg viewBox="0 0 20 20">{{ item.icon|safe }}</svg><span>{{ item.name }}</span>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if children %}
+  <h2 class="sec-h">تطبيقات جوّه {{ app.name }}</h2>
+  <div class="app-grid">
+    {% for child in children %}
+      <section class="app-card">
+        <header class="app-head">
+          <span class="app-ico"><svg viewBox="0 0 20 20">{{ child.icon|safe }}</svg></span>
+          <span class="app-ttl"><b>{{ child.name }}</b><i>{{ child.tagline }}</i></span>
+        </header>
+        <p class="app-desc">{{ child.desc }}</p>
+        <div class="app-links">
+          {% for screen in child.screens %}<a href="{{ screen.url }}">{{ screen.label }}</a>{% endfor %}
+        </div>
+        <a class="btn primary app-open" href="{{ child.url }}">افتح {{ child.name }}</a>
+      </section>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if screens %}
+  <h2 class="sec-h">شاشات {{ app.name }}</h2>
+  <div class="screen-grid">
+    {% for screen in screens %}
+      <a class="screen-card" href="{{ screen.url }}">
+        <svg viewBox="0 0 20 20">{{ screen.icon|safe }}</svg><span>{{ screen.label }}</span>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if app.home.defaults %}
+  <section class="card app-defaults">
+    <header class="c-head"><h2>أول ما تفتح {{ app.name }}</h2><span class="c-note">الافتراضيات</span></header>
+    <ul>
+      {% for line in app.home.defaults %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% endblock %}

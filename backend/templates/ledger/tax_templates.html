@@ -1,0 +1,76 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}قوالب الضريبة — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>قوالب الضريبة</h1></div>
+<p class="muted">القالب يُنسخ إلى الفاتورة وقت إنشائها. تغيير النسبة هنا يسري على كل فاتورة جديدة، ولا يغيّر فاتورة قديمة.</p>
+
+<form method="post" class="card filters">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="create">
+  <label>اسم القالب
+    <input type="text" name="name" placeholder="ضريبة القيمة المضافة" required>
+  </label>
+  <label>النسبة ٪
+    <input type="text" name="rate" inputmode="decimal" placeholder="{{ standard_rate }}" required>
+  </label>
+  <label>حساب الضريبة
+    <select name="account">
+      <option value="">— بلا حساب محدد —</option>
+      {% for a in accounts %}<option value="{{ a.id }}">{{ a.code }} — {{ a.name_ar }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="primary">إضافة</button>
+</form>
+
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>القالب</th><th class="num">النسبة</th><th>الحساب</th><th>الحالة</th><th></th></tr></thead>
+  <tbody>
+  {% for t in templates %}
+    <tr>
+      <td>{{ t.name }}</td>
+      <td class="num">{{ t.rate|floatformat:"-4" }}٪</td>
+      <td class="muted">{% if t.account %}{{ t.account.code }} — {{ t.account.name_ar }}{% else %}—{% endif %}</td>
+      <td>{% if t.is_default %}<span class="badge acc">افتراضي</span>{% else %}<span class="badge">—</span>{% endif %}</td>
+      <td class="acts">
+        {% if not t.is_default %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="make_default"><input type="hidden" name="id" value="{{ t.id }}">
+          <button class="btn small">اجعله الافتراضي</button>
+        </form>
+        {% endif %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ t.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">لا قوالب بعد — أضف أول قالب من الأعلى (النسبة القياسية {{ standard_rate }}٪).</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<div class="mob-cards">
+  {% for t in templates %}
+    <div class="mcard">
+      <div class="r1"><b>{{ t.name }}</b><span class="num">{{ t.rate|floatformat:"-4" }}٪</span></div>
+      <div class="r2"><span>{% if t.account %}{{ t.account.code }} — {{ t.account.name_ar }}{% else %}بلا حساب محدد{% endif %}</span></div>
+      <div class="r2"><span>{% if t.is_default %}<span class="badge acc">افتراضي</span>{% endif %}</span></div>
+      <div class="acts">
+        {% if not t.is_default %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="make_default"><input type="hidden" name="id" value="{{ t.id }}">
+          <button class="btn small">اجعله الافتراضي</button>
+        </form>
+        {% endif %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ t.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+      </div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا قوالب بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}متغيرات الأصناف — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>متغيرات الأصناف</h1>
+  <a class="btn ghost" href="{% url 'stock_list' %}">المخزون</a></div>
+<p class="muted">الصنف بمقاسين أو لونين له رصيدان منفصلان: كل متغير صنف كامل له مخزونه وحركته، وتقدر تحط متغيرين في نفس الفاتورة.</p>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="frow">
+    <label class="f grow">قالب الصنف
+      <select name="template" required>
+        {% for it in templates %}<option value="{{ it.id }}">{{ it.code }} — {{ it.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="f">اسم المتغير
+      <input type="text" name="label" placeholder="L" required>
+    </label>
+    <label class="f grow">خصائص (مفصولة بفاصلة)
+      <input type="text" name="attributes" placeholder="مقاس=L, لون=أحمر">
+    </label>
+  </div>
+  <button class="primary">إضافة متغير</button>
+</form>
+
+<h2>المتغيرات وأرصدتها</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>قالب الصنف</th><th>المتغير</th><th>كود المتغير</th><th>الخصائص</th><th class="num">الرصيد</th><th class="num">القيمة</th></tr></thead>
+  <tbody>
+  {% for template_id, rows in variants.items %}
+    {% for v in rows %}
+      <tr>
+        <td>{{ v.template.code }} — {{ v.template.name }}</td>
+        <td>{{ v.label }}</td>
+        <td>{{ v.item.code }}</td>
+        <td>{{ v.attributes|default:"—" }}</td>
+        <td class="num">{{ v.item.qty_on_hand|money }} {{ v.item.uom }}</td>
+        <td class="num">{{ v.item.stock_value|money }}</td>
+      </tr>
+    {% endfor %}
+  {% empty %}
+    <tr><td colspan="6" class="empty">لا متغيرات بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for template_id, rows in variants.items %}
+    {% for v in rows %}
+      <div class="mcard">
+        <div class="r1"><b>{{ v.label }}</b><span class="badge">{{ v.item.code }}</span></div>
+        <div class="r2"><span>{{ v.template.name }}</span><span class="num">{{ v.item.qty_on_hand|money }} {{ v.item.uom }}</span></div>
+        <div class="r2"><span>{{ v.attributes|default:"—" }}</span><span class="num">{{ v.item.stock_value|money }}</span></div>
+      </div>
+    {% endfor %}
+  {% empty %}
+    <div class="mcard"><div class="r1">لا متغيرات بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}طرق الدفع — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>طرق الدفع</h1></div>
+<p class="muted">لكل طريقة دفع حساب مقابل: النقدي على الصندوق، البنكي على البنك، المحفظة وإنستاباي على حسابها. السند يستخدم حساب الطريقة تلقائيًا.</p>
+
+<form method="post" class="card filters">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="create">
+  <label>الاسم
+    <input type="text" name="name" placeholder="إنستاباي — حساب التشغيل" required>
+  </label>
+  <label>النوع
+    <select name="kind">
+      {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>الحساب المقابل
+    <select name="account" required>
+      {% for a in accounts %}<option value="{{ a.id }}">{{ a.code }} — {{ a.name_ar }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="primary">إضافة</button>
+</form>
+
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الطريقة</th><th>النوع</th><th>الحساب</th><th>الحالة</th><th></th></tr></thead>
+  <tbody>
+  {% for m in methods %}
+    <tr>
+      <td>{{ m.name }}</td>
+      <td><span class="badge">{{ m.get_kind_display }}</span></td>
+      <td class="muted">{{ m.account.code }} — {{ m.account.name_ar }}</td>
+      <td>{% if m.is_active %}<span class="badge ok">نشطة</span>{% else %}<span class="badge">موقوفة</span>{% endif %}</td>
+      <td class="acts">
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ m.id }}">
+          <button class="btn small">{% if m.is_active %}إيقاف{% else %}تشغيل{% endif %}</button>
+        </form>
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ m.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">لا طرق دفع بعد — أضف أول طريقة من الأعلى.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<div class="mob-cards">
+  {% for m in methods %}
+    <div class="mcard">
+      <div class="r1"><b>{{ m.name }}</b><span class="badge">{{ m.get_kind_display }}</span></div>
+      <div class="r2"><span>الحساب <b>{{ m.account.code }} — {{ m.account.name_ar }}</b></span></div>
+      <div class="r2"><span>{% if m.is_active %}<span class="badge ok">نشطة</span>{% else %}<span class="badge">موقوفة</span>{% endif %}</span></div>
+      <div class="acts">
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ m.id }}">
+          <button class="btn small">{% if m.is_active %}إيقاف{% else %}تشغيل{% endif %}</button>
+        </form>
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ m.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+      </div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا طرق دفع بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

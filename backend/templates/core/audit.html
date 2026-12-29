@@ -1,0 +1,47 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}سجل التدقيق — {{ company.name_ar }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>سجل التدقيق</h1>
+    <p>كل تغيير مسجّل بسلسلة تجزئة — للقراءة فقط</p>
+  </div>
+</div>
+{% include "core/_ops_tabs.html" with tab="audit" %}
+
+<form method="get" class="frow card" style="padding:14px 16px;margin-bottom:12px">
+  <label class="f grow">الكيان
+    <select name="entity">
+      <option value="">— الكل —</option>
+      {% for e in entities %}<option value="{{ e }}" {% if e == entity %}selected{% endif %}>{{ e }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="f grow">العملية<input type="text" name="action" value="{{ action }}" placeholder="post / create / reverse"></label>
+  <button class="btn primary" type="submit">تصفية</button>
+</form>
+
+<section class="card">
+  {% if rows %}
+  <div class="tw">
+<table class="tbl">
+    <thead><tr><th>#</th><th>التاريخ</th><th>المستخدم</th><th>العملية</th><th>الكيان</th><th>المعرّف</th><th>التسلسل</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="num">{{ row.id }}</td>
+        <td class="num">{{ row.created_at|date:"d/m/Y H:i" }}</td>
+        <td>{{ row.actor.username|default:"—" }}</td>
+        <td>{{ row.action }}</td>
+        <td class="muted">{{ row.entity_type }}</td>
+        <td class="num">{{ row.entity_id|truncatechars:14 }}</td>
+        <td class="num">#{{ row.chain_seq }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+  {% else %}
+  <div class="empty">لا سجلات مطابقة.</div>
+  {% endif %}
+</section>
+{% endblock %}

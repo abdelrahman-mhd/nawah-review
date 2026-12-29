@@ -1,0 +1,126 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}هوية الطباعة — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>هوية الطباعة والقوالب</h1></div>
+<p class="muted">{{ company.name_ar }} · الشعار واحد للمنشأة، وتغييره يظهر في الفاتورة وعرض السعر وكشف الحساب معًا — القوالب تقرأه وقت الطباعة ولا تنسخه.</p>
+
+<div class="card">
+  <h2>الشعار والترويسة</h2>
+  <div class="print-brand-preview">
+    {% include "ledger/_print_brand.html" %}
+  </div>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="brand">
+    <div class="frow">
+      <label class="f grow">الشعار (صورة)
+        <input type="file" name="logo" accept="image/*">
+      </label>
+      <label class="f">لون التمييز
+        <input type="text" name="accent" placeholder="#2f6df6" value="{{ brand.accent }}">
+      </label>
+      <label class="f grow">العنوان
+        <input type="text" name="address" value="{{ brand.address }}" placeholder="القاهرة — مدينة نصر">
+      </label>
+    </div>
+    <div class="frow">
+      <label class="f">هاتف
+        <input type="text" name="phone" value="{{ brand.phone }}" placeholder="01000000000">
+      </label>
+      <label class="f">الرقم الضريبي
+        <input type="text" name="tax_number" value="{{ brand.tax_number }}">
+      </label>
+      <label class="f grow">ملاحظة التذييل
+        <input type="text" name="footer_note" value="{{ brand.footer_note }}" placeholder="شكرًا لتعاملكم معنا">
+      </label>
+      <button class="primary">حفظ الهوية</button>
+    </div>
+  </form>
+  {% if brand.logo %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="remove_logo">
+    <button class="btn small danger">حذف الشعار</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>قالب جديد</h2>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="template">
+    <div class="frow">
+      <label class="f">النوع
+        <select name="doc_type">
+          {% for value, label in doc_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="f grow">اسم القالب
+        <input type="text" name="name" placeholder="قالب الفاتورة الرسمي" required>
+      </label>
+      <label class="f grow">ملاحظة الترويسة
+        <input type="text" name="header_note" placeholder="مثال: عرض سعر ساري ١٥ يومًا">
+      </label>
+    </div>
+    <div class="frow">
+      <label class="f grow">ملاحظة التذييل
+        <input type="text" name="footer_note" placeholder="مثال: الأسعار لا تشمل التركيب">
+      </label>
+      <label class="check"><input type="checkbox" name="show_logo" value="1" checked> إظهار الشعار</label>
+      <label class="check"><input type="checkbox" name="is_default" value="1"> اجعله الافتراضي لهذا النوع</label>
+      <button class="primary">إضافة القالب</button>
+    </div>
+  </form>
+</div>
+
+<h2>القوالب</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>النوع</th><th>القالب</th><th>ملاحظة الترويسة</th><th>الشعار</th><th>الحالة</th><th></th></tr></thead>
+  <tbody>
+  {% for t in templates %}
+    <tr>
+      <td>{{ t.get_doc_type_display }}</td>
+      <td>{{ t.name }}</td>
+      <td>{{ t.header_note|default:"—" }}</td>
+      <td>{% if t.show_logo %}يظهر{% else %}مخفي{% endif %}</td>
+      <td>{% if t.is_default %}<span class="badge paid">افتراضي</span>{% else %}<span class="badge">—</span>{% endif %}</td>
+      <td class="acts">
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="default"><input type="hidden" name="id" value="{{ t.id }}">
+          <button class="btn small">اجعله افتراضيًا</button>
+        </form>
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ t.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="empty">لا قوالب بعد — أضف أول قالب من الأعلى.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for t in templates %}
+    <div class="mcard">
+      <div class="r1"><b>{{ t.name }}</b>
+        {% if t.is_default %}<span class="badge paid">افتراضي</span>{% endif %}</div>
+      <div class="r2"><span>النوع</span><b>{{ t.get_doc_type_display }}</b></div>
+      <div class="r2"><span>ملاحظة الترويسة</span><b>{{ t.header_note|default:"—" }}</b></div>
+      <div class="r2"><span>الشعار</span><b>{% if t.show_logo %}يظهر{% else %}مخفي{% endif %}</b></div>
+      <div class="acts">
+        <form method="post" class="mcard-form">{% csrf_token %}
+          <input type="hidden" name="action" value="default"><input type="hidden" name="id" value="{{ t.id }}">
+          <button class="btn small">اجعله افتراضيًا</button>
+        </form>
+        <form method="post" class="mcard-form">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ t.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+      </div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا قوالب بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

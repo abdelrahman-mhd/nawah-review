@@ -1,0 +1,48 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}طلب شراء {{ order.doc_number|default:order.id }} — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>طلب شراء {{ order.doc_number|default:order.id }}</h1>
+  <span class="badge {% if order.status == 'approved' %}paid{% elif order.status == 'pending' %}posted{% endif %}">{{ order.get_status_display }}</span>
+</div>
+<p class="muted">{{ order.supplier_name }} · {{ order.order_date|date:"d/m/Y" }}{% if order.cost_center %} · مركز التكلفة: {{ order.cost_center.name }}{% endif %}</p>
+
+<div class="stats">
+  <div class="stat"><span>المجموع</span><b class="num">{{ order.total|money }}</b></div>
+  <div class="stat"><span>البنود</span><b class="num">{{ lines|length }}</b></div>
+  <div class="stat"><span>الحالة</span><b>{{ order.get_status_display }}</b></div>
+</div>
+
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>#</th><th>البند</th><th class="num">الكمية</th><th class="num">السعر</th><th class="num">المبلغ</th></tr></thead>
+  <tbody>
+  {% for line in lines %}
+    <tr>
+      <td class="num">{{ line.line_no }}</td>
+      <td>{{ line.description }}</td>
+      <td class="num">{{ line.quantity|floatformat:"-4" }}</td>
+      <td class="num">{{ line.unit_price|money }}</td>
+      <td class="num">{{ line.amount|money }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for line in lines %}
+    <div class="mcard">
+      <div class="r1"><b>{{ line.description }}</b><span class="num">{{ line.amount|money }}</span></div>
+      <div class="r2"><span>كمية {{ line.quantity|floatformat:"-4" }}</span><span>سعر {{ line.unit_price|money }}</span></div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="row-between" style="margin-top:14px">
+  <a class="btn" href="{% url 'purchase_order_list' %}">كل الطلبات</a>
+  <div class="acts">
+    {% if order.status == 'draft' or order.status == 'pending' %}
+    <form method="post" action="{% url 'purchase_order_send' order.id %}" class="inline">{% csrf_token %}
+      <button class="btn primary">{% if order.status == 'pending' %}إعادة المحاولة بعد الموافقة{% else %}إرسال للمورد{% endif %}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

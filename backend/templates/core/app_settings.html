@@ -1,0 +1,88 @@
+{% extends "base_app.html" %}
+{% block title %}إدارة التطبيقات — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>إدارة التطبيقات</h1>
+  <span class="acts">
+    <a class="btn ghost" href="{% url 'app_launcher' %}">التطبيقات</a>
+  </span>
+</div>
+<p class="muted">{{ company.name_ar }} · {{ enabled_count }} من {{ total_count }} تطبيق مفعّل، و{{ enabled_sub_count }} من {{ sub_count }} تطبيق فرعي. التطبيق المفعّل بيظهر في المشغّل والقائمة، والمقفول بيختفي — والإيقاف مش بيمسح أي بيانات.</p>
+
+<div class="card">
+  <header class="c-head"><h2>شجرة التطبيقات</h2><span class="c-note">تطبيق رئيسي › تطبيقات فرعية</span></header>
+  <div class="app-tree">
+    {% for app in apps %}
+      <div class="tn {% if not app.enabled %}off{% endif %}">
+        <div class="tn-head">
+          <span class="app-ico"><svg viewBox="0 0 20 20">{{ app.icon|safe }}</svg></span>
+          <span class="tn-ttl"><b>{{ app.name }}</b><i>{{ app.tagline }}</i></span>
+          <span class="tn-badges">
+            {% if app.enabled %}<span class="st posted">مفعّل</span>{% else %}<span class="st">موقوف</span>{% endif %}
+            {% if app.required %}<span class="st draft">أساسي</span>{% endif %}
+            {% if app.children_count %}<span class="st">{{ app.children_enabled }}/{{ app.children_count }} فرعي</span>{% endif %}
+          </span>
+          <span class="tn-act">
+            {% if app.required %}
+              <span class="muted">دائم</span>
+            {% else %}
+              <form method="post" class="inline">{% csrf_token %}
+                <input type="hidden" name="app" value="{{ app.key }}">
+                <input type="hidden" name="action" value="{% if app.enabled %}disable{% else %}enable{% endif %}">
+                <button class="btn small {% if app.enabled %}danger{% else %}primary{% endif %}">{% if app.enabled %}إيقاف{% else %}تفعيل{% endif %}</button>
+              </form>
+            {% endif %}
+          </span>
+        </div>
+        <p class="tn-desc muted">{{ app.desc }}</p>
+        {% if app.children %}
+          <div class="tn-children">
+            {% for child in app.children %}
+              <div class="tc {% if not child.enabled %}off{% endif %}">
+                <span class="tc-ico"><svg viewBox="0 0 20 20">{{ child.icon|safe }}</svg></span>
+                <span class="tc-ttl"><b>{{ child.name }}</b><i>{{ child.desc }}</i></span>
+                <span class="tc-badges">
+                  {% if not app.enabled %}<span class="st">مع الأب</span>
+                  {% elif child.enabled %}<span class="st posted">مفعّل</span>
+                  {% else %}<span class="st">موقوف</span>{% endif %}
+                  {% if child.required %}<span class="st draft">أساسي</span>{% endif %}
+                </span>
+                <span class="tc-act">
+                  {% if child.required or not app.enabled %}
+                    <span class="muted">{% if not app.enabled %}فعّل الأب الأول{% else %}دائم{% endif %}</span>
+                  {% else %}
+                    <form method="post" class="inline">{% csrf_token %}
+                      <input type="hidden" name="app" value="{{ child.key }}">
+                      <input type="hidden" name="action" value="{% if child.enabled %}disable{% else %}enable{% endif %}">
+                      <button class="btn small {% if child.enabled %}danger{% else %}primary{% endif %}">{% if child.enabled %}إيقاف{% else %}تفعيل{% endif %}</button>
+                    </form>
+                  {% endif %}
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+{% if available %}
+  <div class="card">
+    <header class="c-head"><h2>متاح لتركيبه</h2><span class="c-note">{{ available|length }} تطبيق مش مفعّل</span></header>
+    <p class="muted">تطبيقات جاهزة في بوصلة ومش مفعّلة عندك. التفعيل بيفتح شاشاتها في المشغّل والقائمة، ومش بيغيّر أي رقم في حساباتك.</p>
+    <div class="avail-grid">
+      {% for app in available %}
+        <div class="avail">
+          <span class="app-ico"><svg viewBox="0 0 20 20">{{ app.icon|safe }}</svg></span>
+          <span class="avail-ttl"><b>{{ app.name }}</b><i>{{ app.tagline }}</i></span>
+          <form method="post" class="inline">{% csrf_token %}
+            <input type="hidden" name="app" value="{{ app.key }}">
+            <input type="hidden" name="action" value="enable">
+            <button class="btn small primary">تفعيل</button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

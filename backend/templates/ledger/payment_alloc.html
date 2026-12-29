@@ -1,0 +1,122 @@
+{% extends "base_app.html" %}{% load nawah_extras l10n %}
+{% block title %}سند جديد — تخصيص على فواتير — {{ company.name_ar }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>سند جديد</h1>
+    <p>المبلغ يُخصص على مستندات — والمتبقي غير المخصص يبقى ظاهرًا</p>
+  </div>
+  <div class="acts"><a class="btn" href="{% url 'payment_list' %}">السندات</a></div>
+</div>
+
+<form method="post" id="allocForm" novalidate>
+  {% csrf_token %}
+  <section class="card">
+    <header class="c-head"><h2>بيانات السند</h2></header>
+    <div class="frow">
+      <label class="f">النوع
+        <select name="kind" id="kindSel">
+          <option value="receipt">سند قبض</option>
+          <option value="payment">سند دفع</option>
+        </select>
+      </label>
+      <label class="f grow">الطرف
+        <select name="party_name" id="partySel">
+          <option value="">— كل الأطراف —</option>
+          {% for p in parties %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="f">التاريخ
+        <input type="text" name="posting_date_text" value="{{ today|date:'d/m/Y' }}" autocomplete="off" dir="ltr">
+      </label>
+      <label class="f">المبلغ
+        <input type="text" name="amount" id="payAmount" inputmode="decimal" placeholder="0.00" dir="ltr">
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="c-head">
+      <h2>الفواتير المفتوحة</h2>
+      <button type="button" class="btn ghost small" id="autoBtn">وزّع على الأقدم استحقاقًا</button>
+    </header>
+    {% if invoices %}
+    <table class="tbl alloc" id="allocTable">
+      <thead><tr><th>الرقم</th><th>التاريخ</th><th>الطرف</th><th class="num">الإجمالي</th>
+                 <th class="num">المتبقي</th><th class="num">التخصيص</th></tr></thead>
+      <tbody>
+        {% for row in invoices %}
+        <tr data-party="{{ row.invoice.customer_name }}" data-remaining="{{ row.remaining|unlocalize }}">
+          <td><a href="{% url 'invoice_detail' row.invoice.id %}">{{ row.invoice.doc_number|default:row.invoice.id }}</a></td>
+          <td class="num">{{ row.invoice.posting_date|date:"d/m/Y" }}</td>
+          <td>{{ row.invoice.customer_name }}</td>
+          <td class="num">{{ row.invoice.grand_total|money }}</td>
+          <td class="num">{{ row.remaining|money }}</td>
+          <td class="num"><input type="text" inputmode="decimal" class="al" name="alloc_{{ row.invoice.id }}" placeholder="0.00" dir="ltr"></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">لا فواتير مفتوحة. المبلغ سيُسجّل كدفعة مقدمة.</div>
+    {% endif %}
+  </section>
+
+  <section class="card sum-card">
+    <div class="sums">
+      <div class="srow"><span>مبلغ السند</span><b class="num" id="sAmount">0.00</b></div>
+      <div class="srow"><span>المخصص</span><b class="num" id="sAlloc">0.00</b></div>
+      <div class="srow total"><span>غير مخصص</span><b class="num" id="sLeft">0.00</b></div>
+    </div>
+    <div class="sum-act">
+      <span class="muted">مجموع التخصيص لا يتجاوز مبلغ السند.</span>
+      <button class="btn primary" type="submit">ترحيل السند</button>
+    </div>
+  </section>
+</form>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  function num(el) { return parseFloat((el.value || '0').replace(/,/g, '')) || 0; }
+  function money(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+  function recalc() {
+    var total = num(document.getElementById('payAmount'));
+    var alloc = 0;
+    document.querySelectorAll('#allocTable .al').forEach(function (i) {
+      var row = i.closest('tr');
+      var cap = parseFloat(row.dataset.remaining) || 0;
+      var v = num(i);
+      if (v > cap) { v = cap; i.value = money(v); }
+      if (v < 0) { v = 0; i.value = '0.00'; }
+      alloc += v;
+    });
+    document.getElementById('sAmount').textContent = money(total);
+    document.getElementById('sAlloc').textContent = money(alloc);
+    document.getElementById('sLeft').textContent = money(total - alloc);
+    document.getElementById('sLeft').style.color = (total - alloc) < 0 ? 'var(--b-danger)' : '';
+  }
+  document.querySelectorAll('#allocTable .al').forEach(function (i) { i.addEventListener('input', recalc); });
+  document.getElementById('payAmount').addEventListener('input', recalc);
+  document.getElementById('partySel').addEventListener('change', function () {
+    var p = this.value;
+    document.querySelectorAll('#allocTable tbody tr').forEach(function (row) {
+      row.hidden = p && row.dataset.party !== p;
+    });
+  });
+  var auto = document.getElementById('autoBtn');
+  if (auto) auto.addEventListener('click', function () {
+    var left = num(document.getElementById('payAmount'));
+    document.querySelectorAll('#allocTable tbody tr').forEach(function (row) {
+      var input = row.querySelector('.al');
+      var cap = parseFloat(row.dataset.remaining) || 0;
+      var give = Math.min(left, cap);
+      input.value = give > 0 ? money(give) : '';
+      left -= give;
+    });
+    recalc();
+  });
+  recalc();
+})();
+</script>
+{% endblock %}

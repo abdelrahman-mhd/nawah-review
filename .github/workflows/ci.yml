@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nawah
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      # CI-only throwaway keys - never used in any real environment
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DB_HOST: 127.0.0.1
+      DB_NAME: nawah
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      NAWAH_PII_KEY: Y2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2M
+      NAWAH_PII_INDEX_KEY: aWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWk
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r deploy/requirements.txt
+      - name: django check
+        run: python manage.py check --deploy --fail-level error
+      - name: migrations are complete
+        run: python manage.py makemigrations --check --dry-run
+      - name: migrate
+        run: python manage.py migrate --noinput
+      - name: tests
+        run: python manage.py test --verbosity 2

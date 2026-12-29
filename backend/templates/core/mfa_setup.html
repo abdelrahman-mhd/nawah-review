@@ -1,0 +1,22 @@
+{% extends "base_app.html" %}
+{% block title %}التحقق الثنائي — بوصلة{% endblock %}
+{% block content %}
+<h1>التحقق الثنائي</h1>
+{% if enrolled %}
+  <p class="msg success">التحقق الثنائي مفعّل على حسابك.</p>
+  <form method="post" action="{% url 'mfa_disable' %}">
+    {% csrf_token %}<button>إلغاء التفعيل</button>
+  </form>
+{% else %}
+  <div class="card narrow">
+    <p>أضف المفتاح التالي إلى تطبيق المصادقة (Google Authenticator أو أي تطبيق TOTP):</p>
+    <p class="secret" dir="ltr"><code>{{ secret }}</code></p>
+    <p class="muted" dir="ltr" style="word-break:break-all">{{ uri }}</p>
+    <form method="post" action="{% url 'mfa_confirm' %}">
+      {% csrf_token %}
+      <label>الكود الظاهر في التطبيق <input type="text" name="code" inputmode="numeric" maxlength="6" dir="ltr" required></label>
+      <button class="primary">تفعيل</button>
+    </form>
+  </div>
+{% endif %}
+{% endblock %}

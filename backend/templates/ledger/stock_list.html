@@ -1,0 +1,96 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}المخزون — بوصلة{% endblock %}
+{% block content %}
+<h1>أرصدة المخزون</h1>
+{% if not items %}
+<div class="empty">
+  <b>لا أصناف في المخزون بعد</b>
+  <span class="muted">تُنشأ الأصناف مع فاتورة شراء أو بتسوية جرد افتتاحية.</span>
+  <a class="btn" href="{% url 'invoice_list' %}">الذهاب إلى الفواتير</a>
+</div>
+{% else %}
+<form method="get" class="filters">
+  <label class="f">التصنيف
+    <select name="group">
+      <option value="">كل الأصناف</option>
+      {% for g, depth in groups %}
+        <option value="{{ g.id }}" {% if group_filter == g.id|stringformat:"s" %}selected{% endif %}>{{ depth|indent }}<span></span>{{ g.name }}</option>
+      {% endfor %}
+      <option value="none" {% if group_filter == "none" %}selected{% endif %}>بدون تصنيف</option>
+    </select>
+  </label>
+  <button class="button">تصفية</button>
+  <a class="btn ghost" href="{% url 'item_group_list' %}">إدارة التصنيفات</a>
+</form>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الكود</th><th>الصنف</th><th>التصنيف</th><th>الوحدات</th><th class="num">الرصيد</th><th class="num">متوسط التكلفة</th><th class="num">القيمة</th><th>جرد</th></tr></thead>
+  <tbody>
+  {% for item in items %}
+    <tr>
+      <td>{{ item.code }}</td>
+      <td>{{ item.name }}</td>
+      <td>
+        <form method="post" action="{% url 'stock_item_group' item.id %}" class="count-form">{% csrf_token %}
+          <input type="hidden" name="back" value="{{ group_filter }}">
+          <select name="group">
+            <option value="">— بلا تصنيف —</option>
+            {% for g, depth in groups %}
+              <option value="{{ g.id }}" {% if item.group_id == g.id %}selected{% endif %}>{{ g.name }}</option>
+            {% endfor %}
+          </select>
+          <button class="button small">حفظ</button>
+        </form>
+      </td>
+      <td>
+        {% for name, factor in units|get_item:item.id %}{% if name != item.uom %}<span class="badge">{{ name }} × {{ factor|money }}</span> {% endif %}{% endfor %}
+        {% if not item.uom_factors.all %}<span class="muted small">—</span>{% endif %}
+      </td>
+      <td class="num">{{ item.qty_on_hand|money }}</td>
+      <td class="num">{{ item.valuation_rate|money }}</td>
+      <td class="num">{{ item.stock_value|money }}</td>
+      <td class="count-cell">
+        <form method="post" action="{% url 'stock_adjust' item.id %}" class="count-form">{% csrf_token %}
+          <select name="warehouse">
+            {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+          </select>
+          <input type="text" name="counted_qty" class="small-input" placeholder="الكمية المجرودة">
+          <input type="text" name="posting_date_text" class="small-input date-eg" placeholder="28/12/2026"
+                 value="{{ today|date:'d/m/Y' }}" data-iso-target="count_iso_{{ item.id }}">
+          <input type="hidden" name="posting_date" id="count_iso_{{ item.id }}" value="">
+          <button class="button small">تسوية</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for item in items %}
+    <div class="mcard">
+      <div class="r1"><b>{{ item.code }}</b>
+        <span class="badge">{{ item.group.name|default:"بلا تصنيف" }}</span></div>
+      <div class="r2"><span>{{ item.name }}</span><span class="num">{{ item.qty_on_hand|money }} {{ item.uom }}</span></div>
+      <div class="r2"><span>متوسط التكلفة {{ item.valuation_rate|money }}</span><span class="num">{{ item.stock_value|money }}</span></div>
+      <form method="post" action="{% url 'stock_item_group' item.id %}" class="mcard-form">{% csrf_token %}
+        <input type="hidden" name="back" value="{{ group_filter }}">
+        <select name="group">
+          <option value="">— بلا تصنيف —</option>
+          {% for g, depth in groups %}
+            <option value="{{ g.id }}" {% if item.group_id == g.id %}selected{% endif %}>{{ g.name }}</option>
+          {% endfor %}
+        </select>
+        <button class="button small">حفظ التصنيف</button>
+      </form>
+      <form method="post" action="{% url 'stock_adjust' item.id %}" class="mcard-form">{% csrf_token %}
+        <select name="warehouse">
+          {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+        </select>
+        <input type="text" name="counted_qty" placeholder="الكمية المجرودة">
+        <input type="text" name="posting_date_text" class="date-eg" placeholder="29/12/2026" value="{{ today|date:'d/m/Y' }}">
+        <button class="button small">تسوية جرد</button>
+      </form>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

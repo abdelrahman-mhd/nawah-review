@@ -1,0 +1,88 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}مراكز التكلفة — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>مراكز التكلفة</h1>
+  <a class="btn no-print" href="{% url 'no_cost_center' %}">سطور بلا مركز</a>
+</div>
+<p class="muted">المركز هو الفرع أو القسم الذي يتحمّل المصروف. كل تقرير مالي يمكن قراءته «بالكل» أو «بمركز».</p>
+
+<form method="post" class="card filters">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="create">
+  <label>اسم المركز
+    <input type="text" name="name" placeholder="فرع مدينة نصر" required>
+  </label>
+  <label>تحت مركز
+    <select name="parent">
+      <option value="">— مركز رئيسي —</option>
+      {% for c in centers %}<option value="{{ c.id }}">{% if c.parent %}{{ c.parent.name }} › {% endif %}{{ c.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="primary">إضافة</button>
+</form>
+
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>المركز</th><th>تحت</th><th>الحالة</th><th>الافتراضي</th><th></th></tr></thead>
+  <tbody>
+  {% for c in centers %}
+    <tr>
+      <td>{{ c.name }}</td>
+      <td class="muted">{% if c.parent %}{{ c.parent.name }}{% else %}—{% endif %}</td>
+      <td>{% if c.is_active %}<span class="badge ok">نشط</span>{% else %}<span class="badge">موقوف</span>{% endif %}</td>
+      <td>{% if c.id == default_id %}<span class="badge acc">افتراضي</span>{% endif %}</td>
+      <td class="acts">
+        {% if c.id != default_id %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="make_default"><input type="hidden" name="id" value="{{ c.id }}">
+          <button class="btn small">اجعله الافتراضي</button>
+        </form>
+        {% endif %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ c.id }}">
+          <button class="btn small">{% if c.is_active %}إيقاف{% else %}تشغيل{% endif %}</button>
+        </form>
+        {% if c.id != default_id %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ c.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">لا مراكز بعد — أضف أول مركز من الأعلى.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<div class="mob-cards">
+  {% for c in centers %}
+    <div class="mcard">
+      <div class="r1"><b>{{ c.name }}</b>
+        <span>{% if c.id == default_id %}<span class="badge acc">افتراضي</span>{% elif c.is_active %}<span class="badge ok">نشط</span>{% else %}<span class="badge">موقوف</span>{% endif %}</span></div>
+      <div class="r2"><span>تحت <b>{% if c.parent %}{{ c.parent.name }}{% else %}—{% endif %}</b></span></div>
+      <div class="acts">
+        {% if c.id != default_id %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="make_default"><input type="hidden" name="id" value="{{ c.id }}">
+          <button class="btn small">اجعله الافتراضي</button>
+        </form>
+        {% endif %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ c.id }}">
+          <button class="btn small">{% if c.is_active %}إيقاف{% else %}تشغيل{% endif %}</button>
+        </form>
+        {% if c.id != default_id %}
+        <form method="post" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ c.id }}">
+          <button class="btn small danger">حذف</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا مراكز بعد.</div></div>
+  {% endfor %}
+</div>
+<p class="muted small">المركز الذي له حركة في الدفتر لا يُحذف؛ يُوقف وتبقى تقاريره التاريخية. المركز الموقوف لا يُختار في المستندات الجديدة.</p>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}أصناف هتنقص — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>أصناف هتنقص</h1>
+  <a class="btn ghost" href="{% url 'stock_list' %}">المخزون</a></div>
+<p class="muted">كل صنف وصل رصيده إلى حد إعادة الطلب أو تحته. الرصيد يُقرأ لحظيًا من دفتر المخزون، فالصنف يظهر هنا في نفس يوم نزوله تحت الحد.</p>
+
+<div class="kpis">
+  <div class="kpi"><span>أصناف تحت الحد</span><b class="num">{{ count }}</b></div>
+  <div class="kpi"><span>قيمة إعادة الطلب التقديرية</span><b class="num">{{ total_value|money }} {{ company.currency_code }}</b></div>
+</div>
+
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الكود</th><th>الصنف</th><th>التصنيف</th><th class="num">الرصيد</th><th class="num">حد إعادة الطلب</th><th class="num">النقص</th><th class="num">المقترح للشراء</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.item.code }}</td>
+      <td>{{ row.item.name }}</td>
+      <td>{{ row.item.group.name|default:"—" }}</td>
+      <td class="num">{{ row.on_hand|money }} {{ row.item.uom }}</td>
+      <td class="num">{{ row.level|money }}</td>
+      <td class="num">{{ row.deficit|money }}</td>
+      <td class="num"><b>{{ row.suggested|money }}</b></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="empty">لا أصناف تحت حد إعادة الطلب. حدّد الحدود من النموذج أدناه.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for row in rows %}
+    <div class="mcard">
+      <div class="r1"><b>{{ row.item.code }}</b><span class="badge">{{ row.item.group.name|default:"بلا تصنيف" }}</span></div>
+      <div class="r2"><span>{{ row.item.name }}</span><span class="num">{{ row.on_hand|money }} {{ row.item.uom }}</span></div>
+      <div class="r2"><span>الحد {{ row.level|money }}</span><span class="num">النقص {{ row.deficit|money }}</span></div>
+      <div class="r2"><span>المقترح للشراء</span><span class="num"><b>{{ row.suggested|money }}</b></span></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا أصناف تحت حد إعادة الطلب.</div></div>
+  {% endfor %}
+</div>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <h2 style="margin-top:0">تحديد حد إعادة الطلب</h2>
+  <div class="frow">
+    <label class="f grow">الصنف
+      <select name="item" required>
+        {% for it in items %}<option value="{{ it.id }}">{{ it.code }} — {{ it.name }} ({{ it.uom }})</option>{% endfor %}
+      </select>
+    </label>
+    <label class="f">حد إعادة الطلب
+      <input type="text" name="level" inputmode="decimal" class="num" placeholder="10" required>
+    </label>
+    <label class="f">كمية إعادة الطلب (اختياري)
+      <input type="text" name="qty" inputmode="decimal" class="num" placeholder="اتركه فارغًا للنقص">
+    </label>
+  </div>
+  <button class="primary">حفظ الحد</button>
+</form>
+{% endblock %}

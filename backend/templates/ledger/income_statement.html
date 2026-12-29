@@ -1,0 +1,72 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}قائمة الدخل — بوصلة{% endblock %}
+{% block print_title %}قائمة الدخل{% endblock %}
+{% block content %}
+<div class="row-between"><h1>قائمة الدخل</h1>
+  <a class="btn no-print" href="{% url 'export_income_statement' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">تصدير CSV</a>
+</div>
+<p class="muted">{{ company.name_ar }} · من {{ date_from }} إلى {{ date_to }}{% if cost_center %} · مركز التكلفة: {{ cost_center.name }}{% endif %} · الأرقام بعملة {{ company.currency_code }}</p>
+
+<form method="get" class="card filters">
+  <label>من
+    <input type="text" name="from_text" inputmode="numeric" class="date-eg" placeholder="01/01/2026" value="{{ date_from }}">
+  </label>
+  <label>إلى
+    <input type="text" name="to_text" inputmode="numeric" class="date-eg" placeholder="31/12/2026" value="{{ date_to }}">
+  </label>
+  {% include "ledger/_cc_filter.html" %}
+  <button class="primary">تحديث</button>
+</form>
+
+{% if report.has_movement %}
+<div class="stmt">
+  <details class="stmt-sec" open>
+    <summary>
+      <span class="s-name"><span class="s-mark"></span>الإيراد</span>
+      <span class="s-amt num">{{ report.revenue.total|money }}</span>
+      <span class="s-pct"></span>
+    </summary>
+    {% include "ledger/_stmt_rows.html" with rows=report.revenue.rows base=report.revenue.total show_pct=1 %}
+  </details>
+
+  <details class="stmt-sec" open>
+    <summary>
+      <span class="s-name"><span class="s-mark"></span>تكلفة البضاعة المباعة</span>
+      <span class="s-amt num">{{ report.cogs.total|money }}</span>
+      <span class="s-pct"></span>
+    </summary>
+    {% include "ledger/_stmt_rows.html" with rows=report.cogs.rows base=report.revenue.total show_pct=1 %}
+  </details>
+
+  <div class="stmt-line strong">
+    <span>إجمالي الربح</span>
+    <span class="num">{{ report.gross_profit|money }}</span>
+    {% if report.gross_margin is not None %}
+    <span class="pct">{{ report.gross_margin|money }}٪ من إيراد {{ report.revenue.total|money }}</span>
+    {% endif %}
+  </div>
+
+  <details class="stmt-sec" open>
+    <summary>
+      <span class="s-name"><span class="s-mark"></span>المصروفات التشغيلية</span>
+      <span class="s-amt num">{{ report.opex.total|money }}</span>
+      <span class="s-pct"></span>
+    </summary>
+    {% include "ledger/_stmt_rows.html" with rows=report.opex.rows base=report.revenue.total show_pct=1 %}
+  </details>
+
+  <div class="stmt-line total">
+    <span>صافي الربح</span>
+    <span class="num {% if report.net_profit < 0 %}neg{% endif %}">{{ report.net_profit|money }}</span>
+    {% if report.net_margin is not None %}
+    <span class="pct">{{ report.net_margin|money }}٪ من إيراد {{ report.revenue.total|money }}</span>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if not report.has_movement %}
+<div class="empty">لا توجد حركة في هذه الفترة.<a class="btn primary" href="{% url 'invoice_create' %}">فاتورة جديدة</a></div>
+{% endif %}
+<p class="muted stmt-note">تكلفة البضاعة المباعة = حسابات 5101 وفروعها. باقي حسابات المصروفات تظهر تحت «المصروفات التشغيلية».</p>
+{% endblock %}

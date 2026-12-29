@@ -1,0 +1,163 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}نقطة البيع — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>نقطة البيع</h1>
+  {% if shift %}<span class="badge posted">وردية #{{ shift.pk }} مفتوحة</span>{% endif %}
+</div>
+<p class="muted">{{ company.name_ar }} · كل بيع فاتورة معتمدة وسند قبض، والوردية تُقفل بمطابقة الدرج: المتوقع = عهدة البداية + المبيعات النقدية.</p>
+
+{% if not shift %}
+<div class="card">
+  <h2>فتح وردية</h2>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="open">
+    <div class="frow">
+      <label class="f">عهدة البداية (نقدي في الدرج)
+        <input type="text" name="opening_cash" inputmode="decimal" class="num" placeholder="0">
+      </label>
+      <button class="primary">فتح الوردية</button>
+    </div>
+  </form>
+</div>
+{% else %}
+<div class="stats">
+  <div class="stat"><span>عدد الفواتير</span><b class="num">{{ totals.count }}</b></div>
+  <div class="stat"><span>إجمالي المبيعات</span><b class="num">{{ totals.total|money }}</b></div>
+  <div class="stat"><span>مبيعات نقدية</span><b class="num">{{ totals.cash|money }}</b></div>
+  <div class="stat"><span>غير نقدي</span><b class="num">{{ totals.other|money }}</b></div>
+  <div class="stat"><span>المتوقع في الدرج</span><b class="num">{{ totals.expected_cash|money }}</b></div>
+</div>
+
+<div class="card">
+  <h2>بيع سريع</h2>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="sale">
+    <div class="frow">
+      <label class="f grow">العميل
+        <input type="text" name="customer_name" placeholder="عميل نقدي">
+      </label>
+      <label class="f">طريقة الدفع
+        <select name="method">
+          {% for m in methods %}<option value="{{ m.id }}"{% if m.kind == 'cash' %} selected{% endif %}>{{ m.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="f">المبلغ المستلم
+        <input type="text" name="tendered" inputmode="decimal" class="num" placeholder="اختياري">
+      </label>
+    </div>
+    <div class="frow">
+      <label class="f">مركز التكلفة
+        <select name="cost_center">
+          {% for c in cost_centers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="f">المخزن
+        <select name="warehouse">
+          {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    {% for i in "1234" %}
+      <div class="frow pos-line">
+        <label class="f">الصنف
+          <select name="item[]"><option value="">— بلا صنف —</option>{% for it in items %}<option value="{{ it.id }}">{{ it.name }}</option>{% endfor %}</select>
+        </label>
+        <label class="f grow">البيان
+          <input type="text" name="description[]" placeholder="بيان البند">
+        </label>
+        <label class="f">الكمية
+          <input type="text" name="quantity[]" inputmode="decimal" class="num" placeholder="1">
+        </label>
+        <label class="f">السعر
+          <input type="text" name="unit_price[]" inputmode="decimal" class="num" placeholder="0">
+        </label>
+      </div>
+    {% endfor %}
+    <button class="primary">تحصيل وطباعة الفاتورة</button>
+  </form>
+</div>
+
+<h2>مبيعات الوردية</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الفاتورة</th><th>العميل</th><th>طريقة الدفع</th><th class="num">الإجمالي</th><th class="num">المستلم</th><th class="num">الباقي</th></tr></thead>
+  <tbody>
+  {% for s in sales %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' s.invoice.id %}">{{ s.invoice.doc_number }}</a></td>
+      <td>{{ s.invoice.customer_name }}</td>
+      <td>{{ s.method.name|default:"نقدي" }}</td>
+      <td class="num">{{ s.amount|money }}</td>
+      <td class="num">{{ s.tendered|money }}</td>
+      <td class="num">{{ s.change_given|money }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="empty">لا مبيعات في هذه الوردية بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for s in sales %}
+    <div class="mcard">
+      <div class="r1"><b>{{ s.invoice.doc_number }}</b><span class="badge posted">{{ s.method.name|default:"نقدي" }}</span></div>
+      <div class="r2"><span>العميل</span><b>{{ s.invoice.customer_name }}</b></div>
+      <div class="r2"><span>الإجمالي</span><b class="num">{{ s.amount|money }}</b></div>
+      <div class="r2"><span>المستلم</span><b class="num">{{ s.tendered|money }}</b></div>
+      <div class="r2"><span>الباقي</span><b class="num">{{ s.change_given|money }}</b></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا مبيعات في هذه الوردية بعد.</div></div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>تقفيل الوردية</h2>
+  <p class="muted small">المتوقع في الدرج {{ totals.expected_cash|money }} (عهدة {{ totals.opening_cash|money }} + نقدي {{ totals.cash|money }}). اعدّ الدرج واكتب المبلغ؛ أي فرق يحتاج سببًا مكتوبًا.</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="close">
+    <div class="frow">
+      <label class="f">المبلغ المعدود
+        <input type="text" name="counted_cash" inputmode="decimal" class="num" required>
+      </label>
+      <label class="f grow">سبب الفرق (إن وُجد)
+        <input type="text" name="note" maxlength="300" placeholder="مثال: باقي ٥ جنيهات لعميل">
+      </label>
+      <button class="primary">تقفيل الوردية</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{% if closed_shifts %}
+<h2>آخر الورديات المقفلة</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الوردية</th><th>أُقفلت</th><th class="num">عهدة</th><th class="num">المتوقع</th><th class="num">المعدود</th><th class="num">الفرق</th><th>السبب</th></tr></thead>
+  <tbody>
+  {% for s in closed_shifts %}
+    <tr{% if s.difference %} class="over-row"{% endif %}>
+      <td>#{{ s.pk }}</td>
+      <td>{{ s.closed_at|date:"d/m/Y H:i" }}</td>
+      <td class="num">{{ s.opening_cash|money }}</td>
+      <td class="num">{{ s.expected_cash|money }}</td>
+      <td class="num">{{ s.counted_cash|money }}</td>
+      <td class="num {% if s.difference %}neg{% endif %}">{{ s.difference|money }}</td>
+      <td>{{ s.note|default:"—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for s in closed_shifts %}
+    <div class="mcard">
+      <div class="r1"><b>وردية #{{ s.pk }}</b><span class="num muted">{{ s.closed_at|date:"d/m/Y H:i" }}</span></div>
+      <div class="r2"><span>المتوقع</span><b class="num">{{ s.expected_cash|money }}</b></div>
+      <div class="r2"><span>المعدود</span><b class="num">{{ s.counted_cash|money }}</b></div>
+      <div class="r2"><span>الفرق</span><b class="num {% if s.difference %}neg{% endif %}">{{ s.difference|money }}</b></div>
+      <div class="r2"><span>السبب</span><b>{{ s.note|default:"—" }}</b></div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

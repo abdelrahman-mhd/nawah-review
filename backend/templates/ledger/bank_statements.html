@@ -1,0 +1,79 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}التسوية البنكية — {{ company.name_ar }}
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>التسوية البنكية</h1>
+    <p>كل كشف يُقارن برصيد الدفاتر، والفرق يظهر كتحذير ثابت</p>
+  </div>
+  <div class="acts"><a class="btn primary" href="#newStatement">+ كشف جديد</a></div>
+</div>
+
+{% include "partials/filters.html" with placeholder="بحث باسم الكشف أو الحساب البنكي" %}
+<section class="card">
+  {% if rows %}
+  <table class="tbl">
+    <thead>
+      <tr><th>الكشف</th><th>الحساب البنكي</th><th>الفترة</th><th class="num">رصيد أول</th>
+          <th class="num">رصيد آخر</th><th>المطابقة</th><th class="num">الفرق</th><th>الحالة</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><a href="{% url 'bank_statement_detail' row.statement.pk %}">{{ row.statement.name }}</a></td>
+        <td>{{ row.statement.bank_account.code }} — {{ row.statement.bank_account.name_ar }}</td>
+        <td class="num">{{ row.statement.period_start|date:"d/m/Y" }} — {{ row.statement.period_end|date:"d/m/Y" }}</td>
+        <td class="num">{{ row.statement.opening_balance|money }}</td>
+        <td class="num">{{ row.statement.closing_balance|money }}</td>
+        <td class="num">
+          <span dir="ltr">{{ row.report.matched_count }} / {{ row.report.line_count }}</span>
+        </td>
+        <td class="num">{{ row.report.difference|money }}</td>
+        <td><span class="st {% if row.statement.status == 'reconciled' %}paid{% else %}draft{% endif %}">{{ row.statement.get_status_display }}</span></td>
+        <td class="row-acts">
+          <a class="btn small ghost" href="{% url 'bank_statement_edit' row.statement.pk %}">تعديل</a>
+          <form method="post" action="{% url 'bank_statement_delete' row.statement.pk %}" class="inline"
+                data-confirm="هيتحذف الكشف وكل سطوره. متابعة؟">{% csrf_token %}
+            <button class="btn small danger">حذف</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">لا كشوف بعد.<a class="btn primary" href="{% url 'bank_statement_create' %}">كشف جديد</a></div>
+  {% endif %}
+</section>
+
+<section class="card" id="newStatement">
+  <header class="c-head"><h2>كشف جديد</h2><span class="c-note">سطر لكل حركة: تاريخ | وصف | مبلغ (الإيداع موجب والسحب سالب)</span></header>
+  <form method="post" action="{% url 'bank_statement_create' %}" class="bank-form">
+    {% csrf_token %}
+    <div class="r1">
+      <label class="f">الحساب البنكي
+        <select name="bank_account" required>
+          {% for account in bank_accounts %}<option value="{{ account.id }}">{{ account.code }} — {{ account.name_ar }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="f">اسم الكشف<input type="text" name="name" placeholder="كشف ديسمبر"></label>
+      <label class="f">من<input type="text" name="period_start" class="date-eg" placeholder="01/12/2026" dir="ltr" required></label>
+      <label class="f">إلى<input type="text" name="period_end" class="date-eg" placeholder="31/12/2026" dir="ltr" required></label>
+    </div>
+    <div class="r2">
+      <label class="f">رصيد أول<input type="text" name="opening_balance" value="0" dir="ltr"></label>
+      <label class="f">رصيد آخر<input type="text" name="closing_balance" value="0" dir="ltr"></label>
+    </div>
+    <label class="f" style="display:block;margin-top:12px">سطور الكشف
+      <textarea name="lines" rows="6" dir="ltr"
+        placeholder="05/12/2026 | إيداع عميل | 5000&#10;12/12/2026 | شيك إيجار | -1200"></textarea>
+    </label>
+    <div class="sum-act" style="margin-top:12px">
+      <span class="muted">الحفظ يُنشئ الكشف ويشغّل المطابقة التلقائية مرة واحدة.</span>
+      <button class="btn primary" type="submit">حفظ ومطابقة</button>
+    </div>
+  </form>
+</section>
+{% include "partials/pager.html" %}
+{% endblock %}

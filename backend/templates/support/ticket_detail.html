@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% block title %}{{ ticket.ref }} — تذاكر الدعم{% endblock %}
+{% block content %}
+<div class="row-between">
+  <h1>{{ ticket.ref }} · {{ ticket.subject }}</h1>
+  <div class="acts"><a class="btn ghost" href="{% url 'ticket_list' %}">كل التذاكر ←</a></div>
+</div>
+<p class="muted">{{ company.name_ar }} · {{ ticket.get_channel_display }} · أولوية {{ ticket.get_priority_display }} · فُتحت {{ ticket.created_at|date:"Y-m-d H:i" }}</p>
+
+<div class="grid2">
+  <section class="card">
+    <header class="c-head"><h2>التفاصيل</h2><span class="st {{ ticket.status }}">{{ ticket.get_status_display }}</span></header>
+    <p>{{ ticket.body|default:"—" }}</p>
+    <div class="kv-row">
+      <div class="kv"><span>العميل</span><b>{{ ticket.customer_name|default:"—" }}</b></div>
+      <div class="kv"><span>آخر تحديث</span><b>{{ ticket.updated_at|date:"Y-m-d H:i" }}</b></div>
+      {% if ticket.resolved_at %}
+      <div class="kv"><span>اتحلت في</span><b>{{ ticket.resolved_at|date:"Y-m-d H:i" }}</b></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="c-head"><h2>تغيير الحالة</h2></header>
+    {% if next_statuses %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="status">
+      <div class="frow">
+        <label class="f grow">الحالة التالية
+          <select name="status">{% for key, label in next_statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+        </label>
+        <label class="f grow">ملاحظة (اختياري) <input type="text" name="note" placeholder="سبب التغيير"></label>
+        <button class="primary">تغيير</button>
+      </div>
+    </form>
+    {% else %}
+      <p class="muted">لا حالات تالية من الحالة الحالية.</p>
+    {% endif %}
+  </section>
+</div>
+
+<div class="card">
+  <header class="c-head"><h2>السجل</h2><span class="c-note">{{ notes|length }} مدخل</span></header>
+  <ul class="timeline">
+    {% for note in notes %}
+      <li>
+        <div class="t-head">
+          <b>{{ note.get_kind_display }}</b>
+          <span class="muted">{{ note.created_at|date:"Y-m-d H:i" }}{% if note.author %} · {{ note.author.username }}{% endif %}</span>
+        </div>
+        <p>{{ note.body }}</p>
+      </li>
+    {% empty %}
+      <li><p class="muted">لا مدخلات بعد.</p></li>
+    {% endfor %}
+  </ul>
+  {% if ticket.status != 'closed' %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="note">
+    <div class="frow">
+      <label class="f grow">ملاحظة جديدة <input type="text" name="body" required placeholder="إيه اللي اتعمل في التذكرة"></label>
+      <button class="primary">إضافة</button>
+    </div>
+  </form>
+  {% else %}
+    <p class="muted">التذكرة مغلقة — أعد فتحها قبل إضافة ملاحظة.</p>
+  {% endif %}
+</div>
+{% endblock %}

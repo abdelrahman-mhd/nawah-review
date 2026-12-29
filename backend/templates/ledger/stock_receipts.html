@@ -1,0 +1,80 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}استلام بضاعة — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>استلام بضاعة</h1></div>
+<p class="muted">البضاعة تصل قبل فاتورة المورد. الترحيل يزيد المخزون ويفتح التزامًا على «بضاعة مستلمة لم تُفوتر»، وفاتورة المورد بعدها تنقل الالتزام للموردين بدون ازدواج.</p>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="frow">
+    <label class="f grow">المورد
+      <input type="text" name="supplier_name" placeholder="اسم المورد" required>
+    </label>
+    <label class="f">تاريخ الاستلام
+      <input type="text" name="receipt_date_text" inputmode="numeric" class="date-eg" placeholder="29/12/2026" value="{{ today|date:'d/m/Y' }}">
+    </label>
+    <label class="f">مركز التكلفة
+      <select name="cost_center">
+        {% for c in cost_centers %}<option value="{{ c.id }}">{% if c.parent %}{{ c.parent.name }} › {% endif %}{{ c.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="tw"><table class="grid sheet-lines grn-lines">
+    <thead><tr><th>الصنف</th><th>الوحدة</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th></tr></thead>
+    <tbody>
+    {% for i in "12345" %}
+      <tr>
+        <td>
+          <select name="item[]">
+            <option value="">— اختر صنفًا —</option>
+            {% for it in items %}<option value="{{ it.id }}">{{ it.code }} — {{ it.name }}</option>{% endfor %}
+          </select>
+        </td>
+        <td>
+          <input type="text" name="uom[]" list="uom-options" placeholder="وحدة الأساس">
+        </td>
+        <td class="num"><input type="text" name="qty[]" inputmode="decimal" class="num" placeholder="0"></td>
+        <td class="num"><input type="text" name="rate[]" inputmode="decimal" class="num" placeholder="0.00"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <datalist id="uom-options">
+    {% for name in uom_options %}<option value="{{ name }}"></option>{% endfor %}
+  </datalist>
+  <div class="row-between" style="margin-top:10px">
+    <span class="muted small">السطور الفارغة تُتجاهل. الكمية تُدخل بوحدة السطر (كرتونة مثلًا) وتُحوَّل لوحدة الأساس تلقائيًا.</span>
+    <button class="primary">حفظ المستند</button>
+  </div>
+</form>
+
+<h2>المستندات</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الرقم</th><th>التاريخ</th><th>المورد</th><th class="num">المجموع</th><th>الحالة</th></tr></thead>
+  <tbody>
+  {% for r in receipts %}
+    <tr>
+      <td><a href="{% url 'stock_receipt_detail' r.id %}">{{ r.doc_number|default:r.id }}</a></td>
+      <td class="num">{{ r.receipt_date|date:"d/m/Y" }}</td>
+      <td>{{ r.supplier_name }}</td>
+      <td class="num">{{ r.total|money }}</td>
+      <td><span class="badge {% if r.status == 'invoiced' %}paid{% elif r.status == 'posted' %}posted{% endif %}">{{ r.get_status_display }}</span></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">لا مستندات استلام بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for r in receipts %}
+    <div class="mcard">
+      <div class="r1"><a href="{% url 'stock_receipt_detail' r.id %}">{{ r.doc_number|default:r.id }}</a>
+        <span class="badge {% if r.status == 'invoiced' %}paid{% elif r.status == 'posted' %}posted{% endif %}">{{ r.get_status_display }}</span></div>
+      <div class="r2"><span>{{ r.supplier_name }}</span><span class="num">{{ r.total|money }}</span></div>
+      <div class="r2"><span>{{ r.receipt_date|date:"d/m/Y" }}</span></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا مستندات استلام بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

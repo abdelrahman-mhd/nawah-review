@@ -1,0 +1,96 @@
+{% extends "base_app.html" %}
+{% block title %}لوحة المنصة — الكتالوج{% endblock %}
+{% block content %}
+<div class="row-between"><h1>لوحة المنصة — كتالوج التطبيقات</h1><a class="btn ghost" href="{% url 'app_settings' %}">إدارة تطبيقات الشركة</a></div>
+<p class="muted">من هنا بتضيف تطبيق جديد للسجل من غير كود: اسم، أيقونة، تطبيق أب، الشاشات/الروابط، والافتراضي. التطبيق بيظهر لكل الشركات في «إدارة التطبيقات»، وكل شركة بتفعّله لنفسها — والمستخدم النهائي بيفعّل ويوقف بس.</p>
+
+<div class="card">
+  <header class="c-head"><h2>تطبيق جديد</h2><span class="c-note">الكتالوج</span></header>
+  <form method="post" class="plat-form">
+    {% csrf_token %}
+    <div class="pf-row">
+      <label>المفتاح (إنجليزي، مثال: restaurant.tables)
+        <input name="key" required value="{{ edit.key }}" placeholder="restaurant.tables">
+      </label>
+      <label>الاسم
+        <input name="name" required value="{{ edit.name }}" placeholder="نظام الطاولات">
+      </label>
+    </div>
+    <div class="pf-row">
+      <label>سطر تعريفي
+        <input name="tagline" value="{{ edit.tagline }}" placeholder="طاولات وحجوزات">
+      </label>
+      <label>الأيقونة
+        <select name="icon">
+          {% for key, label in icons %}
+            <option value="{{ key }}" {% if edit.icon == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <label>الوصف
+      <textarea name="desc" rows="2" placeholder="إيه اللي بيعمله التطبيق ده">{{ edit.desc }}</textarea>
+    </label>
+    <div class="pf-row">
+      <label>التطبيق الأب (اختياري = تطبيق رئيسي)
+        <select name="parent_key">
+          <option value="">— تطبيق رئيسي —</option>
+          {% for key, name in builtins %}
+            <option value="{{ key }}" {% if edit.parent_key == key %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>الترتيب
+        <input name="order" type="number" value="{{ edit.order|default:100 }}">
+      </label>
+    </div>
+    <label>الشاشات — سطر لكل شاشة: «الاسم | الرابط» (اسم مسار موجود أو مسار URL زي /restaurant/tables/)
+      <textarea name="screens" rows="3" placeholder="الطاولات | /restaurant/tables/&#10;الحجوزات | /restaurant/reservations/">{{ edit.screens }}</textarea>
+    </label>
+    <label>الافتراضيات — سطر لكل افتراضي (بتظهر في صفحة التطبيق)
+      <textarea name="defaults" rows="3" placeholder="بيفتح على طاولات الفرع الحالي">{{ edit.defaults }}</textarea>
+    </label>
+    <div class="pf-checks">
+      <label class="check"><input type="checkbox" name="default" {% if edit.default == 'on' %}checked{% endif %}> مفعّل افتراضيًا لكل شركة جديدة</label>
+      <label class="check"><input type="checkbox" name="required" {% if edit.required == 'on' %}checked{% endif %}> أساسي (مينفعش الشركة توقفه)</label>
+    </div>
+    <div class="acts"><button class="btn primary">حفظ في الكتالوج</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <header class="c-head"><h2>تطبيقات المنصة المضافة</h2><span class="c-note">{{ rows|length }} تطبيق</span></header>
+  {% if rows %}
+    <div class="tw">
+      <table class="grid">
+        <thead><tr><th>المفتاح</th><th>الاسم</th><th>الأب</th><th>الشاشات</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <td><code>{{ row.key }}</code></td>
+            <td><b>{{ row.name }}</b><div class="muted">{{ row.tagline }}</div></td>
+            <td>{{ row.parent_key|default:"—" }}</td>
+            <td class="num">{{ row.screens|length }}</td>
+            <td>{% if row.is_active %}<span class="st posted">في الكتالوج</span>{% else %}<span class="st">مخفي</span>{% endif %}{% if row.required %} <span class="st draft">أساسي</span>{% endif %}</td>
+            <td class="acts">
+              <form method="post" class="inline">{% csrf_token %}
+                <input type="hidden" name="key" value="{{ row.key }}">
+                <input type="hidden" name="action" value="hide">
+                <button class="btn small ghost">إخفاء</button>
+              </form>
+              <form method="post" class="inline">{% csrf_token %}
+                <input type="hidden" name="key" value="{{ row.key }}">
+                <input type="hidden" name="action" value="delete">
+                <button class="btn small danger">شيل</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">لسه مفيش تطبيقات مضافة. التطبيقات اللي في الكود ظاهرة لكل الشركات من «إدارة التطبيقات».</p>
+  {% endif %}
+</div>
+{% endblock %}

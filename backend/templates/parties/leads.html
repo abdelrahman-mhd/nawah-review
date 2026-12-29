@@ -1,0 +1,97 @@
+{% extends "base_app.html" %}
+{% block title %}عملاء محتملون — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>عملاء محتملون</h1></div>
+<p class="muted">{{ company.name_ar }} · سجّل العميل المحتمل هنا، ولما يوافق حوّله لعميل في الأطراف بضغطة — التحويل بينشئ الطرف مرة واحدة ويربطه بالسجل.</p>
+
+<div class="acts filters">
+  <a class="btn small {% if not status %}primary{% else %}ghost{% endif %}" href="{% url 'lead_list' %}">الكل</a>
+  {% for key, label in statuses %}
+    <a class="btn small {% if status == key %}primary{% else %}ghost{% endif %}" href="{% url 'lead_list' %}?s={{ key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+{% if can_edit %}
+<div class="card">
+  <header class="c-head"><h2>عميل محتمل جديد</h2></header>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <div class="frow">
+      <label class="f grow">الاسم <input type="text" name="name" required placeholder="مثال: شركة النيل"></label>
+      <label class="f">الهاتف <input type="text" name="phone" inputmode="tel" placeholder="01000000000"></label>
+      <label class="f grow">البريد <input type="email" name="email" placeholder="name@example.com"></label>
+    </div>
+    <div class="frow">
+      <label class="f">المصدر
+        <select name="source">{% for key, label in sources %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label class="f grow">ملاحظات <input type="text" name="notes" placeholder="احتياجه، ميزانيته، موعد المتابعة"></label>
+      <button class="primary">إضافة</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <header class="c-head"><h2>السجل</h2><span class="c-note">{{ leads|length }} عميل محتمل</span></header>
+  <div class="tw desk-only">
+    <table class="grid">
+      <thead><tr><th>الاسم</th><th>الهاتف</th><th>المصدر</th><th>الحالة</th><th>أُضيف</th><th></th></tr></thead>
+      <tbody>
+      {% for lead in leads %}
+        <tr>
+          <td><b>{{ lead.name }}</b>{% if lead.notes %}<div class="muted note-line">{{ lead.notes|truncatechars:44 }}</div>{% endif %}</td>
+          <td class="num">{{ lead.phone|default:"—" }}</td>
+          <td>{{ lead.get_source_display }}</td>
+          <td><span class="st {{ lead.status }}">{{ lead.get_status_display }}</span></td>
+          <td class="num">{{ lead.created_at|date:"Y-m-d" }}</td>
+          <td class="acts">
+            {% if can_edit %}
+              {% if lead.converted_party %}
+                <a class="btn small" href="{% url 'party_statement' lead.converted_party.name %}">كشف الحساب</a>
+              {% else %}
+                <form method="post" class="inline">{% csrf_token %}
+                  <input type="hidden" name="action" value="convert"><input type="hidden" name="id" value="{{ lead.id }}">
+                  <button class="btn small primary">تحويل لعميل</button>
+                </form>
+                <form method="post" class="inline">{% csrf_token %}
+                  <input type="hidden" name="action" value="status"><input type="hidden" name="id" value="{{ lead.id }}">
+                  <input type="hidden" name="status" value="lost">
+                  <button class="btn small">مفقود</button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="empty">لا عملاء محتملين بعد — أضف أول واحد من الأعلى.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="mob-cards">
+    {% for lead in leads %}
+      <div class="mcard">
+        <div class="r1"><b>{{ lead.name }}</b><span class="st {{ lead.status }}">{{ lead.get_status_display }}</span></div>
+        <div class="r2"><span>الهاتف</span><b>{{ lead.phone|default:"—" }}</b></div>
+        <div class="r2"><span>المصدر</span><b>{{ lead.get_source_display }}</b></div>
+        <div class="r2"><span>أُضيف</span><b>{{ lead.created_at|date:"Y-m-d" }}</b></div>
+        {% if can_edit and not lead.converted_party %}
+        <div class="acts">
+          <form method="post" class="inline">{% csrf_token %}
+            <input type="hidden" name="action" value="convert"><input type="hidden" name="id" value="{{ lead.id }}">
+            <button class="btn small primary">تحويل لعميل</button>
+          </form>
+          <form method="post" class="inline">{% csrf_token %}
+            <input type="hidden" name="action" value="status"><input type="hidden" name="id" value="{{ lead.id }}">
+            <input type="hidden" name="status" value="lost">
+            <button class="btn small">مفقود</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

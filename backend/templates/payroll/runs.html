@@ -1,0 +1,36 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}مسيرات الرواتب — بوصلة{% endblock %}
+{% block content %}
+<h1>مسيرات الرواتب</h1>
+<p class="muted">{{ employee_count }} موظف على رأس العمل.</p>
+
+<table class="grid">
+  <thead><tr><th>المسير</th><th>الفترة</th><th class="num">الإجمالي</th><th class="num">تأمينات</th><th class="num">ضريبة</th><th class="num">الصافي</th><th>الحالة</th></tr></thead>
+  <tbody>
+  {% for run in runs %}
+    <tr>
+      <td><a href="{% url 'run_detail' run.pk %}">{{ run.name }}</a></td>
+      <td>{{ run.period_start|date:"d/m/Y" }} — {{ run.period_end|date:"d/m/Y" }}</td>
+      <td class="num">{{ run.gross_total|money }}</td>
+      <td class="num">{{ run.insurance_total|money }}</td>
+      <td class="num">{{ run.tax_total|money }}</td>
+      <td class="num">{{ run.net_total|money }}</td>
+      <td><span class="badge {{ run.status }}">{{ run.get_status_display }}</span></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="empty">لا مسيرات بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>مسير جديد</h2>
+<form method="post" action="{% url 'run_create' %}" class="card form">
+  {% csrf_token %}
+  <div class="row">
+    <label>الاسم <input type="text" name="name" placeholder="رواتب ديسمبر ٢٠٢٦"></label>
+    <label>من <input type="text" name="period_start" class="date-eg" inputmode="numeric" placeholder="01/12/2026" required></label>
+    <label>إلى <input type="text" name="period_end" class="date-eg" inputmode="numeric" placeholder="31/12/2026" required></label>
+  </div>
+  <button class="primary">تجهيز المسير</button>
+</form>
+{% endblock %}

@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DB_NAME:-nawah}
+      POSTGRES_USER: ${DB_USER:-nawah}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-nawah}
+    volumes:
+      - nawah-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-nawah}"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    entrypoint: ["/app/scripts/docker-entrypoint.sh"]
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.dev}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-change-me}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      SEED_DEMO: ${SEED_DEMO:-1}
+      NAWAH_PII_KEY: ${NAWAH_PII_KEY:-}
+      NAWAH_PII_INDEX_KEY: ${NAWAH_PII_INDEX_KEY:-}
+      DB_NAME: ${DB_NAME:-nawah}
+      DB_USER: ${DB_USER:-nawah}
+      DB_PASSWORD: ${DB_PASSWORD:-nawah}
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz/',timeout=4)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  nawah-db:

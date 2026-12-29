@@ -1,0 +1,18 @@
+{% load nawah_extras %}
+<div class="tw"><table class="grid stmt-table">
+  {% if show_pct %}
+  <thead><tr><th class="c-code"></th><th>الحساب</th><th class="num">المبلغ</th><th class="num pct-cell">٪ من الإيراد</th></tr></thead>
+  {% endif %}
+  <tbody>
+  {% for row in rows %}
+    <tr class="{% if row.is_group %}is-group{% endif %}">
+      <td class="c-code">{{ row.code }}</td>
+      <td class="c-name lvl{{ row.level }}">{{ row.name }}</td>
+      <td class="num">{{ row.amount|money }}</td>
+      {% if show_pct %}
+      <td class="num pct-cell">{% if base %}{% widthratio row.amount base 100 %}٪{% else %}—{% endif %}</td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>

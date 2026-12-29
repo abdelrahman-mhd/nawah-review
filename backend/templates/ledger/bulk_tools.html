@@ -1,0 +1,94 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}حذف/عكس مجموعة — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>حذف/عكس مجموعة</h1></div>
+<p class="muted">{{ company.name_ar }} · أداة إدارية بحدود ثابتة: <b>المسودة تُحذف</b>، و<b>المعتمد يُعكس فقط</b> — مفيش حذف لمستند مرحّل ولا تعديل لأثر محاسبي قائم. كل مستند يُعالَج لوحده، وأي فشل بيتسجل بسببه.</p>
+
+<div class="card">
+  <header class="c-head"><h2>١. اختر النطاق</h2></header>
+  <form method="get">
+    <div class="frow">
+      <label class="f">نوع المستند
+        <select name="doc_type">{% for key, label in doc_types %}<option value="{{ key }}" {% if doc_type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label class="f">الإجراء
+        <select name="action">{% for key, label in actions %}<option value="{{ key }}" {% if action == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label class="f">من <input type="text" name="from_text" class="date-eg" inputmode="numeric" placeholder="01/12/2026" value="{{ from_text }}"></label>
+      <label class="f">إلى <input type="text" name="to_text" class="date-eg" inputmode="numeric" placeholder="31/12/2026" value="{{ to_text }}"></label>
+      <button class="primary">معاينة</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <header class="c-head"><h2>٢. المعاينة</h2>
+    <span class="c-note">{{ data.count }} مستند قابل للتنفيذ{% if data.blocked %} · {{ data.blocked }} خارج النطاق (مش هيتلمس){% endif %}</span>
+  </header>
+  {% if data.documents %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="doc_type" value="{{ doc_type }}">
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="from_text" value="{{ from_text }}">
+    <input type="hidden" name="to_text" value="{{ to_text }}">
+    <input type="hidden" name="confirm" value="1">
+    <div class="tw desk-only">
+      <table class="grid">
+        <thead><tr><th>اختيار</th><th>المستند</th><th>التاريخ</th><th>الحالة</th><th class="num">الإجمالي</th></tr></thead>
+        <tbody>
+        {% for doc in data.documents %}
+          <tr>
+            <td><input type="checkbox" name="ids" value="{{ doc.id }}" checked class="row-check"></td>
+            <td><b>{{ doc.ref }}</b></td>
+            <td class="num">{{ doc.date|date:"Y-m-d" }}</td>
+            <td><span class="st">{{ doc.status }}</span></td>
+            <td class="num">{% if doc.amount %}{{ doc.amount|money }}{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="mob-cards">
+      {% for doc in data.documents %}
+        <div class="mcard">
+          <div class="r1"><b>{{ doc.ref }}</b><span class="st">{{ doc.status }}</span></div>
+          <div class="r2"><span>التاريخ</span><b>{{ doc.date|date:"Y-m-d" }}</b></div>
+          {% if doc.amount %}<div class="r2"><span>الإجمالي</span><b>{{ doc.amount|money }}</b></div>{% endif %}
+          <label class="perm-row"><span>اختيار</span><input type="checkbox" name="ids" value="{{ doc.id }}" checked></label>
+        </div>
+      {% endfor %}
+    </div>
+    {% if action == 'reverse' %}
+    <div class="frow">
+      <label class="f grow">سبب العكس (مطلوب، بيتسجل في التدقيق)
+        <input type="text" name="reason" required value="{{ reason }}" placeholder="مثال: فاتورة مكررة بالخطأ"></label>
+      <button class="danger">تنفيذ العكس</button>
+    </div>
+    {% else %}
+    <div class="frow">
+      <label class="f grow">ملاحظة (اختياري)
+        <input type="text" name="reason" value="{{ reason }}"></label>
+      <button class="danger">حذف المسودات المختارة</button>
+    </div>
+    {% endif %}
+  </form>
+  {% else %}
+    <p class="muted">لا مستندات قابلة للتنفيذ في هذا النطاق.</p>
+  {% endif %}
+</div>
+
+{% if result %}
+<div class="card">
+  <header class="c-head"><h2>٣. النتيجة</h2><span class="c-note">تم {{ result.done|length }} · فشل {{ result.failed|length }}</span></header>
+  {% if result.done %}<p class="muted">تم: {{ result.done|join:"، " }}</p>{% endif %}
+  {% if result.failed %}
+    <ul class="timeline">
+      {% for row in result.failed %}
+        <li><div class="t-head"><b>{{ row.ref }}</b><span class="muted">فشل</span></div><p>{{ row.error }}</p></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

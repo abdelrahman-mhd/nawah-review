@@ -1,0 +1,53 @@
+{% load static %}<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}بوصلة{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a href="{% url 'dashboard' %}">بوصلة</a></div>
+  {% if user.is_authenticated %}
+  <nav class="nav">
+    <a href="{% url 'journal_list' %}">قيود اليومية</a>
+      <a href="{% url 'invoice_list' %}">الفواتير</a>
+      <a href="{% url 'payment_list' %}">السندات</a>
+    <a href="{% url 'trial_balance' %}">ميزان المراجعة</a>
+      <a href="{% url 'sales_report' %}">تقرير المبيعات</a>
+      <a href="{% url 'aging_report' %}">أعمار الديون</a>
+      <a href="{% url 'cash_flow' %}">التدفقات النقدية</a>
+      <a href="{% url 'bank_statement_list' %}">التسوية البنكية</a>
+      <a href="{% url 'run_list' %}">الرواتب</a>
+      <a href="{% url 'eta_home' %}">الفاتورة الإلكترونية</a>
+      <a href="{% url 'stock_list' %}">المخزون</a>
+    {% if companies %}
+      <form method="post" action="" class="company-switch">
+        {% csrf_token %}
+        <select name="company" onchange="location.href='/company/switch/'+this.value+'/'">
+          {% for c in companies %}
+            <option value="{{ c.id }}" {% if current_company and c.id == current_company.id %}selected{% endif %}>{{ c.name_ar }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    {% endif %}
+    <a href="{% url 'company_create' %}">شركة جديدة</a>
+    <span class="user">{{ user.username }}</span>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link">خروج</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main class="container">
+  {% if messages %}
+    <ul class="messages">
+      {% for message in messages %}<li class="msg {{ message.tags }}">{{ message }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">بوصلة — نظام محاسبة عربي · نسخة تجريبية {{ "now"|date:"Y" }}</footer>
+  <script src="/static/js/date-eg.js"></script>
+  <script src="/static/js/print.js"></script>
+</body>
+</html>

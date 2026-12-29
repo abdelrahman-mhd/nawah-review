@@ -1,0 +1,69 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}{{ receipt.doc_number|default:"استلام بضاعة" }} — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between">
+  <h1>استلام بضاعة {{ receipt.doc_number|default:receipt.id }}</h1>
+  <span class="badge {% if receipt.status == 'invoiced' %}paid{% elif receipt.status == 'posted' %}posted{% endif %}">{{ receipt.get_status_display }}</span>
+</div>
+<p class="muted">
+  المورد: {{ receipt.supplier_name|default:"—" }} · التاريخ: {{ receipt.receipt_date|date:"d/m/Y" }}
+  {% if receipt.cost_center %} · مركز التكلفة: {{ receipt.cost_center.name }}{% endif %}
+</p>
+
+<div class="tw"><table class="grid sheet-lines">
+  <thead><tr><th>الصنف</th><th>المخزن</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th><th class="num">القيمة</th></tr></thead>
+  <tbody>
+  {% for line in lines %}
+    <tr>
+      <td>{{ line.item.code }} — {{ line.item.name }}</td>
+      <td>{{ line.warehouse.name }}</td>
+      <td class="num">{{ line.qty|money }} {{ line.item.uom }}
+        {% if line.uom and line.entered_qty and line.entered_qty != line.qty %}
+          <span class="muted small">({{ line.entered_qty|money }} {{ line.uom }})</span>
+        {% endif %}
+      </td>
+      <td class="num">{{ line.rate|money }}</td>
+      <td class="num">{{ line.amount|money }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<table class="sheet-totals">
+  <tr><td>قيمة البضاعة</td><td class="num">{{ receipt.total|money }}</td></tr>
+  {% if receipt.vat_amount %}
+  <tr><td>ضريبة الفاتورة</td><td class="num">{{ receipt.vat_amount|money }}</td></tr>
+  {% endif %}
+  <tr class="grand"><td>الإجمالي</td><td class="num">{{ receipt.total_with_vat|money }} {{ company.currency_code }}</td></tr>
+</table>
+
+{% if receipt.status == 'draft' %}
+<form method="post" action="{% url 'stock_receipt_post' receipt.id %}" class="card">
+  {% csrf_token %}
+  <p class="muted small">الترحيل يزيد المخزون ويفتح الالتزام على «بضاعة مستلمة لم تُفوتر». لا يُرحَّل مرتين.</p>
+  <button class="primary">ترحيل الاستلام</button>
+</form>
+{% elif receipt.status == 'posted' %}
+<form method="post" action="{% url 'stock_receipt_invoice' receipt.id %}" class="card">
+  {% csrf_token %}
+  <h2 style="margin-top:0">فاتورة المورد</h2>
+  <p class="muted small">تسجيل الفاتورة ينقل الالتزام من «بضاعة مستلمة لم تُفوتر» إلى الموردين، والمخزون لا يتغير.</p>
+  <div class="frow">
+    <label class="f grow">رقم الفاتورة
+      <input type="text" name="invoice_number" placeholder="INV-2026-001">
+    </label>
+    <label class="f">تاريخ الفاتورة
+      <input type="text" name="invoice_date_text" inputmode="numeric" class="date-eg" placeholder="{{ today|date:'d/m/Y' }}" value="{{ today|date:'d/m/Y' }}">
+    </label>
+    <label class="f">الضريبة (إن وُجدت)
+      <input type="text" name="vat_amount" inputmode="decimal" class="num" placeholder="0.00">
+    </label>
+  </div>
+  <button class="primary">تسجيل الفاتورة</button>
+</form>
+{% else %}
+<p class="muted">
+  الفاتورة: {{ receipt.invoice_number|default:"—" }}
+  {% if receipt.invoice_date %} · {{ receipt.invoice_date|date:"d/m/Y" }}{% endif %}
+</p>
+{% endif %}
+{% endblock %}

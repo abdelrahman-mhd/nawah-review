@@ -1,0 +1,153 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}تقرير الانحراف — بوصلة{% endblock %}
+{% block print_title %}تقرير الانحراف{% endblock %}
+{% block content %}
+<div class="row-between"><h1>تقرير الانحراف</h1>
+  <a class="btn no-print" href="{% url 'budget_vs_actual' %}{% if period %}?period={{ period.id }}{% endif %}">مقارنة الموازنة</a>
+  <a class="btn no-print" href="{% url 'export_variance' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">تصدير CSV</a>
+</div>
+<p class="muted">{{ company.name_ar }} · {% if period %}{{ period.name }} ({{ period.start_date|date:"d/m/Y" }} — {{ period.end_date|date:"d/m/Y" }}){% else %}لا فترات محاسبية بعد{% endif %}{% if cost_center %} · مركز التكلفة: {{ cost_center.name }}{% endif %}</p>
+
+<form method="get" class="card filters">
+  <label>الفترة
+    <select name="period">
+      {% for p in periods %}<option value="{{ p.id }}"{% if period and period.id == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% include "ledger/_cc_filter.html" %}
+  <label class="check"><input type="checkbox" name="only" value="over"{% if only_over %} checked{% endif %}> التجاوزات فقط</label>
+  <button class="primary">عرض</button>
+</form>
+
+{% if variance.over_count %}
+<div class="alert-danger">
+  <b>{{ variance.over_count }} بنود مصروف تجاوزت الموازنة</b>
+  <span>إجمالي التجاوز <b class="num">{{ variance.over_total|money }}</b>{% if variance.over_pct is not None %} من موازنة {{ variance.over_budget_total|money }} ({{ variance.over_pct|money }}٪){% endif %}{% if variance.sharp_count %} · منها {{ variance.sharp_count }} تجاوز حاد ٢٥٪ أو أكثر{% endif %}</span>
+</div>
+{% else %}
+<div class="alert-ok">لا مصروف تجاوز موازنته في هذه الفترة.</div>
+{% endif %}
+
+<div class="stats">
+  <div class="stat"><span>بنود تجاوزت الموازنة</span><b class="num">{{ variance.over_count }}</b></div>
+  <div class="stat"><span>إجمالي التجاوز</span><b class="num {% if variance.over_total %}neg{% endif %}">{{ variance.over_total|money }}</b></div>
+  <div class="stat"><span>منها تجاوز حاد</span><b class="num">{{ variance.sharp_count }}</b></div>
+  <div class="stat"><span>مصروف بلا موازنة</span><b class="num">{{ variance.unbudgeted_total|money }}</b></div>
+</div>
+
+<h2>المصروف المتجاوز</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الكود</th><th>البند</th><th class="num">الموازنة</th><th class="num">الفعلي</th><th class="num">التجاوز</th><th class="num">نسبة التجاوز</th><th>الحالة</th></tr></thead>
+  <tbody>
+  {% for row in variance.over %}
+    <tr class="over-row">
+      <td>{{ row.code }}</td>
+      <td>{{ row.name }}</td>
+      <td class="num">{{ row.budget|money }}</td>
+      <td class="num">{{ row.actual|money }}</td>
+      <td class="num neg">{{ row.overrun|money }}</td>
+      <td class="num neg">{% if row.overrun_pct is not None %}{{ row.overrun_pct|money }}٪{% else %}—{% endif %}</td>
+      <td>{% if row.severity == 'sharp' %}<span class="badge sharp">تجاوز حاد</span>{% else %}<span class="badge over">تجاوز</span>{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="empty">لا مصروف تجاوز موازنته.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for row in variance.over %}
+    <div class="mcard">
+      <div class="r1"><b>{{ row.name }}</b>
+        {% if row.severity == 'sharp' %}<span class="badge sharp">تجاوز حاد</span>{% else %}<span class="badge over">تجاوز</span>{% endif %}</div>
+      <div class="r2"><span>الكود</span><b class="num muted">{{ row.code }}</b></div>
+      <div class="r2"><span>الموازنة</span><b class="num">{{ row.budget|money }}</b></div>
+      <div class="r2"><span>الفعلي</span><b class="num">{{ row.actual|money }}</b></div>
+      <div class="r2"><span>التجاوز</span><b class="num neg">{{ row.overrun|money }}</b></div>
+      <div class="r2"><span>نسبة التجاوز</span><b class="num neg">{% if row.overrun_pct is not None %}{{ row.overrun_pct|money }}٪{% else %}—{% endif %}</b></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا مصروف تجاوز موازنته.</div></div>
+  {% endfor %}
+</div>
+
+{% if not only_over %}
+  {% if variance.within %}
+  <h2>مصروف داخل الموازنة</h2>
+  <div class="tw desk-only"><table class="grid">
+    <thead><tr><th>الكود</th><th>البند</th><th class="num">الموازنة</th><th class="num">الفعلي</th><th class="num">وفر</th><th class="num">النسبة المستهلكة</th></tr></thead>
+    <tbody>
+    {% for row in variance.within %}
+      <tr>
+        <td>{{ row.code }}</td>
+        <td>{{ row.name }}</td>
+        <td class="num">{{ row.budget|money }}</td>
+        <td class="num">{{ row.actual|money }}</td>
+        <td class="num">{{ row.variance|money }}</td>
+        <td class="num">{% if row.variance_pct is not None %}{{ row.variance_pct|money }}٪{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="mob-cards">
+    {% for row in variance.within %}
+      <div class="mcard">
+        <div class="r1"><b>{{ row.name }}</b><span class="num muted">{{ row.code }}</span></div>
+        <div class="r2"><span>الموازنة</span><b class="num">{{ row.budget|money }}</b></div>
+        <div class="r2"><span>الفعلي</span><b class="num">{{ row.actual|money }}</b></div>
+        <div class="r2"><span>وفر</span><b class="num pos">{{ row.gap_amount|money }}</b></div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if variance.unbudgeted %}
+  <h2>مصروف بلا موازنة</h2>
+  <div class="tw desk-only"><table class="grid">
+    <thead><tr><th>الكود</th><th>البند</th><th class="num">الفعلي</th></tr></thead>
+    <tbody>
+    {% for row in variance.unbudgeted %}
+      <tr><td>{{ row.code }}</td><td>{{ row.name }} <span class="badge warn">بلا موازنة</span></td><td class="num">{{ row.actual|money }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="mob-cards">
+    {% for row in variance.unbudgeted %}
+      <div class="mcard">
+        <div class="r1"><b>{{ row.name }}</b><span class="badge warn">بلا موازنة</span></div>
+        <div class="r2"><span>الفعلي</span><b class="num">{{ row.actual|money }}</b></div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if variance.shortfalls %}
+  <h2>إيراد أقل من الموازنة</h2>
+  <div class="tw desk-only"><table class="grid">
+    <thead><tr><th>الكود</th><th>البند</th><th class="num">الموازنة</th><th class="num">الفعلي</th><th class="num">النقص</th><th class="num">نسبة النقص</th></tr></thead>
+    <tbody>
+    {% for row in variance.shortfalls %}
+      <tr>
+        <td>{{ row.code }}</td>
+        <td>{{ row.name }}</td>
+        <td class="num">{{ row.budget|money }}</td>
+        <td class="num">{{ row.actual|money }}</td>
+        <td class="num">{{ row.shortfall|money }}</td>
+        <td class="num">{{ row.shortfall_pct|money }}٪</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="mob-cards">
+    {% for row in variance.shortfalls %}
+      <div class="mcard">
+        <div class="r1"><b>{{ row.name }}</b><span class="num muted">{{ row.code }}</span></div>
+        <div class="r2"><span>الموازنة</span><b class="num">{{ row.budget|money }}</b></div>
+        <div class="r2"><span>الفعلي</span><b class="num">{{ row.actual|money }}</b></div>
+        <div class="r2"><span>النقص</span><b class="num">{{ row.shortfall|money }}</b></div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endif %}
+<p class="muted small">التجاوز = الفعلي − الموازنة للمصروف فقط. النسبة = التجاوز ÷ الموازنة. «تجاوز حاد» يعني ٢٥٪ أو أكثر فوق الموازنة. الإيراد لا يُعدّ متجاوزًا: زيادته عن الموازنة نتيجة حسنة، ونقصه يظهر في جدوله.</p>
+{% endblock %}

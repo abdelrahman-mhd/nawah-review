@@ -1,0 +1,48 @@
+{% extends "base_app.html" %}
+{% block title %}قيود اليومية — بوصلة
+{% endblock %}
+{% block content %}
+<div class="row-between">
+  <h1>قيود اليومية</h1>
+  <a class="btn primary" href="{% url 'journal_create' %}">قيد جديد</a>
+</div>
+{% include "partials/filters.html" with placeholder="بحث بالرقم أو البيان" %}
+{% if journals %}
+<table class="grid">
+  <thead><tr><th>الرقم</th><th>التاريخ</th><th>البيان</th><th>الحالة</th><th>الإجراء</th></tr></thead>
+  <tbody>
+  {% for j in journals %}
+    <tr class="{% if j.status == 'draft' %}is-draft{% endif %}">
+      <td>{{ j.doc_number|default:"—" }}</td>
+      <td>{{ j.posting_date|date:"d/m/Y" }}</td>
+      <td>{{ j.notes|default:"—"|truncatechars:60 }}</td>
+      <td><span class="badge {{ j.status }}">{{ j.get_status_display }}</span>{% if j.status == "draft" %}<span class="muted"> — لم تُرحّل</span>{% endif %}</td>
+      <td class="row-acts">
+        {% if j.status == "draft" %}
+        <a class="btn small ghost" href="{% url 'journal_edit' j.id %}">تعديل</a>
+        <form method="post" action="{% url 'journal_delete' j.id %}" class="inline"
+              data-confirm="هتتحذف المسودة نهائيًا. متابعة؟">{% csrf_token %}
+          <button class="btn small danger">حذف</button>
+        </form>
+        <form method="post" action="{% url 'journal_post' j.id %}"
+              data-confirm="سيُثبَّت القيد في الدفتر ولا يُعدَّل بعده. عكسه يصير بقيد عكسي. هل تريد المتابعة؟">{% csrf_token %}
+          <button class="btn small primary">اعتماد وترحيل</button>
+        </form>
+        {% elif j.status == "posted" %}
+        <form method="post" action="{% url 'journal_reverse' j.id %}" class="inline"
+              data-confirm="سيُنشأ قيد عكسي بمبلغ {{ j.posting.total_debit }} — الأصل يبقى في السجل. متابعة؟">{% csrf_token %}
+          <input type="hidden" name="reason" value="">
+          <button class="btn small">عكس</button>
+        </form>
+        <span class="muted">ترحيل #{{ j.posting_id }}</span>
+        {% else %}<span class="muted">ملغى</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">لا توجد قيود بعد.<a class="btn primary" href="{% url 'journal_create' %}">قيد يومية جديد</a></div>
+{% endif %}
+{% include "partials/pager.html" %}
+{% endblock %}

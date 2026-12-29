@@ -1,0 +1,69 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}طلبات الشراء — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>طلبات الشراء</h1></div>
+<p class="muted">طلب لمورد قبل الفاتورة. الطلب الذي يتجاوز حد الموافقة يبقى «بانتظار موافقة» ولا يُرسل للمورد حتى يُعتمد.</p>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="frow">
+    <label class="f grow">المورد
+      <input type="text" name="supplier_name" placeholder="اسم المورد" required>
+    </label>
+    <label class="f">التاريخ
+      <input type="text" name="order_date_text" inputmode="numeric" class="date-eg" placeholder="20/01/2026" value="{{ today|date:'d/m/Y' }}">
+    </label>
+    <label class="f">مركز التكلفة
+      <select name="cost_center">
+        {% for c in cost_centers %}<option value="{{ c.id }}">{% if c.parent %}{{ c.parent.name }} › {% endif %}{{ c.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="tw"><table class="grid sheet-lines">
+    <thead><tr><th>البند</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th></tr></thead>
+    <tbody>
+    {% for i in "12345" %}
+      <tr>
+        <td><input type="text" name="description[]" placeholder="وصف البند"></td>
+        <td class="num"><input type="text" name="quantity[]" inputmode="decimal" class="num" placeholder="0"></td>
+        <td class="num"><input type="text" name="unit_price[]" inputmode="decimal" class="num" placeholder="0.00"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="row-between" style="margin-top:10px">
+    <span class="muted small">السطور الفارغة تُتجاهل.</span>
+    <button class="primary">حفظ الطلب</button>
+  </div>
+</form>
+
+<h2>الطلبات</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الرقم</th><th>التاريخ</th><th>المورد</th><th class="num">المجموع</th><th>الحالة</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr>
+      <td><a href="{% url 'purchase_order_detail' o.id %}">{{ o.doc_number|default:o.id }}</a></td>
+      <td class="num">{{ o.order_date|date:"d/m/Y" }}</td>
+      <td>{{ o.supplier_name }}</td>
+      <td class="num">{{ o.total|money }}</td>
+      <td><span class="badge {% if o.status == 'approved' %}paid{% elif o.status == 'pending' %}posted{% endif %}">{{ o.get_status_display }}</span></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">لا طلبات شراء بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for o in orders %}
+    <div class="mcard">
+      <div class="r1"><a href="{% url 'purchase_order_detail' o.id %}">{{ o.doc_number|default:o.id }}</a>
+        <span class="badge {% if o.status == 'approved' %}paid{% elif o.status == 'pending' %}posted{% endif %}">{{ o.get_status_display }}</span></div>
+      <div class="r2"><span>{{ o.supplier_name }}</span><span class="num">{{ o.total|money }}</span></div>
+      <div class="r2"><span>{{ o.order_date|date:"d/m/Y" }}</span></div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا طلبات شراء بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

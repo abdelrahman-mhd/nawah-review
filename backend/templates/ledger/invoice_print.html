@@ -1,0 +1,112 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}فاتورة {{ invoice.doc_number|default:invoice.id }} — {{ company.name_ar }}{% endblock %}
+{% block print_head %}{% endblock %}
+{% block content %}
+<div class="print-toolbar no-print">
+  <button class="primary" id="print-btn" type="button">طباعة / PDF</button>
+  <a class="button" href="{% url 'invoice_list' %}">رجوع للقائمة</a>
+</div>
+
+<article class="invoice-sheet">
+  {% include "ledger/_print_brand.html" %}
+  <header class="sheet-head">
+    <div class="sheet-brand">
+      <span class="mark">{% include "core/_mark.html" with size=22 color="#ffffff" %}</span>
+      <div>
+        <h1>{{ company.name_ar }}</h1>
+        <p class="muted">بوصلة — محاسبة المنشآت</p>
+      </div>
+    </div>
+    <div class="sheet-meta">
+      <div><span class="label">رقم الفاتورة</span><strong class="num">{{ invoice.doc_number|default:"—" }}</strong></div>
+      <div><span class="label">التاريخ</span><strong class="num">{{ invoice.posting_date|date:"d/m/Y" }}</strong></div>
+      <div><span class="label">الحالة</span><strong>{{ invoice.get_status_display }}</strong></div>
+    </div>
+  </header>
+
+  <section class="sheet-party">
+    <div>
+      <span class="label">{% if invoice.kind == "purchase" %}المورد{% else %}العميل{% endif %}</span>
+      <strong>{{ invoice.customer_name }}</strong>
+    </div>
+    <div class="sheet-kind"><span class="label">النوع</span><strong>{{ invoice.get_kind_display }}</strong></div>
+  </section>
+
+  <table class="grid sheet-lines">
+    <thead>
+      <tr><th>#</th><th>البيان</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th>
+          <th class="num">الخصم</th><th class="num">الإجمالي</th></tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td>{{ line.line_no }}</td>
+        <td>{{ line.description }}</td>
+        <td class="num">{{ line.quantity|money }}</td>
+        <td class="num">{{ line.unit_price|money }}</td>
+        <td class="num">{{ line.discount_amount|money }}</td>
+        <td class="num">{{ line.amount|money }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="sheet-totals">
+    <tr><td>الإجمالي قبل الخصم</td><td class="num">{{ subtotal|money }}</td></tr>
+    <tr><td>الخصم</td><td class="num">{{ invoice.discount_total|money }}</td></tr>
+    <tr><td>الصافي</td><td class="num">{{ invoice.net_total|money }}</td></tr>
+    <tr><td>ضريبة القيمة المضافة</td><td class="num">{{ invoice.vat_total|money }}</td></tr>
+    <tr class="grand"><td>الإجمالي المستحق</td><td class="num">{{ invoice.grand_total|money }} {{ company.currency_code }}</td></tr>
+  </table>
+
+  {% if schedule.count %}
+  <section class="sheet-schedule">
+    <h2>جدول السداد</h2>
+    {% if schedule.has_overdue %}
+      <div class="alert-danger"><b>{{ schedule.overdue_count }} أقساط متأخرة</b>
+        <span>إجمالي المتأخر <b class="num">{{ schedule.overdue_amount|money }}</b> — أقرب استحقاق فات.</span></div>
+    {% endif %}
+    <table class="grid">
+      <thead><tr><th>القسط</th><th>تاريخ الاستحقاق</th><th class="num">المبلغ</th><th class="num">المدفوع</th><th class="num">الباقي</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for row in schedule.rows %}
+        <tr{% if row.status == 'overdue' %} class="over-row"{% endif %}>
+          <td>{{ row.sequence }}</td>
+          <td>{{ row.due_date|date:"d/m/Y" }}</td>
+          <td class="num">{{ row.amount|money }}</td>
+          <td class="num">{{ row.paid|money }}</td>
+          <td class="num {% if row.status == 'overdue' %}neg{% endif %}">{{ row.outstanding|money }}</td>
+          <td>{% if row.status == 'paid' %}<span class="badge paid">مسدَّد</span>{% elif row.status == 'overdue' %}<span class="badge sharp">متأخر {{ row.days_late }} يوم</span>{% else %}<span class="badge draft">قائم</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <footer class="sheet-foot muted">
+    صدرت من بوصلة — محاسبة المنشآت · {{ company.name_ar }}
+  </footer>
+</article>
+
+<div class="card no-print">
+  <h2>{% if schedule.count %}إعادة جدولة السداد{% else %}جدول سداد{% endif %}</h2>
+  <p class="muted small">الجدول يقسّم إجمالي الفاتورة على أقساط بتاريخ استحقاق لكل قسط؛ المتأخر = قسط فات تاريخه وعليه باقٍ. مجموع الأقساط = إجمالي الفاتورة بالقرش.</p>
+  <form method="post" action="{% url 'invoice_schedule' invoice.pk %}">
+    {% csrf_token %}
+    <div class="frow">
+      <label class="f">عدد الأقساط
+        <input type="text" name="count" inputmode="numeric" class="num" value="{% if default_term %}{{ default_term.installments_count }}{% else %}3{% endif %}">
+      </label>
+      <label class="f">أول استحقاق (بعد كم يوم)
+        <input type="text" name="first_due_days" inputmode="numeric" class="num" value="{% if default_term %}{{ default_term.first_due_days }}{% else %}0{% endif %}">
+      </label>
+      <label class="f">الفاصل بين الأقساط (يوم)
+        <input type="text" name="interval_days" inputmode="numeric" class="num" value="{% if default_term %}{{ default_term.interval_days }}{% else %}30{% endif %}">
+      </label>
+      <button class="primary">{% if schedule.count %}إعادة الجدولة{% else %}جدولة الفاتورة{% endif %}</button>
+    </div>
+  </form>
+  <p class="muted small"><a href="{% url 'installment_list' %}">كل جداول السداد والمتأخرات</a></p>
+</div>
+{% endblock %}

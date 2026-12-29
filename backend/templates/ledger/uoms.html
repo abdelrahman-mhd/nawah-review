@@ -1,0 +1,61 @@
+{% extends "base_app.html" %}{% load nawah_extras %}
+{% block title %}وحدات القياس — بوصلة{% endblock %}
+{% block content %}
+<div class="row-between"><h1>وحدات القياس</h1>
+  <a class="btn ghost" href="{% url 'stock_list' %}">المخزون</a></div>
+<p class="muted">وحدة الأساس هي وحدة الصنف نفسها. أضف هنا الوحدات الأكبر ومعاملها، مثل «كرتونة = ١٢ قطعة»، فتُشترى بالكرتونة وتُباع بالقطعة على نفس الرصيد.</p>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="frow">
+    <label class="f grow">الصنف
+      <select name="item" required>
+        {% for it in items %}<option value="{{ it.id }}">{{ it.code }} — {{ it.name }} ({{ it.uom }})</option>{% endfor %}
+      </select>
+    </label>
+    <label class="f">اسم الوحدة
+      <input type="text" name="name" placeholder="كرتونة" required>
+    </label>
+    <label class="f">المعامل (كم من وحدة الأساس)
+      <input type="text" name="factor" inputmode="decimal" class="num" placeholder="12" required>
+    </label>
+  </div>
+  <button class="primary">إضافة وحدة</button>
+</form>
+
+<h2>الوحدات المعرّفة</h2>
+<div class="tw desk-only"><table class="grid">
+  <thead><tr><th>الكود</th><th>الصنف</th><th>وحدة الأساس</th><th>وحدات أخرى</th></tr></thead>
+  <tbody>
+  {% for it in items %}
+    <tr>
+      <td>{{ it.code }}</td>
+      <td>{{ it.name }}</td>
+      <td>{{ it.uom }}</td>
+      <td>
+        {% for name, factor in units|get_item:it.id %}
+          {% if name != it.uom %}<span class="badge">{{ name }} × {{ factor|money }}</span> {% endif %}
+        {% endfor %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4" class="empty">لا أصناف بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="mob-cards">
+  {% for it in items %}
+    <div class="mcard">
+      <div class="r1"><b>{{ it.code }}</b><span class="badge">{{ it.uom }}</span></div>
+      <div class="r2"><span>{{ it.name }}</span></div>
+      <div class="r2">
+        {% for name, factor in units|get_item:it.id %}
+          {% if name != it.uom %}<span class="badge">{{ name }} × {{ factor|money }}</span> {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="mcard"><div class="r1">لا أصناف بعد.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}
